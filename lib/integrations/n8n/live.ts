@@ -45,7 +45,7 @@ const RESULTS = {
   spouseAgent: z.object({ agentEmail: z.string().nullable() }),
   readCalendars: z.object({ calendars: z.array(calendar) }),
   bookingCreated: created,
-  bookingRescheduled: nothing,
+  bookingRescheduled: z.object({ surenseMeetingId: optionalText }),
   bookingCancelled: nothing,
   bookingTransferred: created,
   customerEmailChanged: nothing,
@@ -123,7 +123,7 @@ export const liveN8n: N8n = {
   },
 
   async bookingRescheduled(payload) {
-    await call("bookingRescheduled", payload);
+    return call("bookingRescheduled", payload);
   },
 
   async bookingCancelled(payload) {

@@ -128,6 +128,7 @@ export const stubN8n: N8n = {
 
   async bookingRescheduled(payload) {
     send("booking.rescheduled", payload);
+    return {};
   },
 
   async bookingCancelled(payload) {

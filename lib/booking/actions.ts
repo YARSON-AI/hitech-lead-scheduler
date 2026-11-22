@@ -88,13 +88,15 @@ export async function reschedule(actor: Actor, id: string, startIso: string, for
   const settings = await loadSettings(row.profile);
   const end = new Date(start.getTime() + settings.durationMin * 60000);
   const before = { start: row.start_at, end: row.end_at, forced: row.forced };
-  const updated = await updateRow(id, { start_at: start.toISOString(), end_at: end.toISOString(), forced: forced || row.forced });
+  let updated = await updateRow(id, { start_at: start.toISOString(), end_at: end.toISOString(), forced: forced || row.forced });
+  let replacedMeetingId: string | undefined;
   try {
-    await n8n().bookingRescheduled({ ...(await toPayload(updated)), previousStart: row.start_at });
+    replacedMeetingId = (await n8n().bookingRescheduled({ ...(await toPayload(updated)), previousStart: row.start_at })).surenseMeetingId;
   } catch {
     await updateRow(id, { start_at: before.start, end_at: before.end, forced: before.forced });
     throw handoffFailed();
   }
+  if (replacedMeetingId) updated = await updateRow(id, { surense_meeting_id: replacedMeetingId });
   await recordEvent(user(actor), id, "rescheduled", { before, after: { start: updated.start_at, end: updated.end_at } });
   if (forced) await recordEvent(user(actor), id, "forced", { after: { start: updated.start_at } });
   return updated;

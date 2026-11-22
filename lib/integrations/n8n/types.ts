@@ -69,7 +69,7 @@ export interface N8n {
   spouseAgent(leadId: string): Promise<{ agentEmail: string } | null>;
   readCalendars(agentEmails: string[], from: string, to: string): Promise<AgentCalendar[]>;
   bookingCreated(payload: BookingPayload & { notes?: string; bookedByName?: string }): Promise<CreatedEvent>;
-  bookingRescheduled(payload: BookingPayload & { previousStart: string }): Promise<void>;
+  bookingRescheduled(payload: BookingPayload & { previousStart: string }): Promise<{ surenseMeetingId?: string }>;
   bookingCancelled(payload: BookingPayload & { cancelledBy: CancelledBy; tag: string; reason?: string }): Promise<void>;
   bookingTransferred(payload: BookingPayload & { previousAgentEmail: string; previousOutlookEventId?: string }): Promise<CreatedEvent>;
   customerEmailChanged(payload: BookingPayload & { which: "primary" | "additional"; previousEmail?: string }): Promise<void>;
