@@ -111,7 +111,7 @@ export const liveN8n: N8n = {
 
   async spouseAgent(leadId) {
     const { agentEmail } = await call("spouseAgent", { leadId });
-    return agentEmail === null ? null : { agentEmail };
+    return agentEmail === null ? null : { agentEmail: agentEmail.trim().toLowerCase() };
   },
 
   async readCalendars(agentEmails, from, to) {

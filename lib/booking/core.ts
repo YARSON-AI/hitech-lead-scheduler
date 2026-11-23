@@ -92,7 +92,7 @@ export async function validateLead(number: string, reuseRecent = false): Promise
   }
   const lead = leads.find((row) => row.number === number);
   traceStep("lead", { number, found: !!lead, interest: lead?.interestName ?? null });
-  if (!lead) throw new ApiError(404, "lead_not_found", LEAD_ERROR);
+  if (!lead) throw new ApiError(404, "lead_not_found", `מספר הליד ${number} לא נמצא בשורנס.`);
   for (const [key, entry] of recentLeads) {
     if (Date.now() - entry.at >= LEAD_REUSE_MS) recentLeads.delete(key);
   }
@@ -145,8 +145,15 @@ export async function resolveAssignment(input: AssignmentInput): Promise<Assignm
   if (input.mode === "spouse") {
     const spouseLead = await validateLead(input.spouseLeadNumber ?? "", input.reuseLeads);
     const found = await n8n().spouseAgent(spouseLead.id);
-    const agent = found && roster.find((row) => row.email === found.agentEmail);
-    if (!agent) throw new ApiError(404, "spouse_agent_not_found", "לא נמצא סוכן משויך לליד של בן/בת הזוג");
+    if (!found) throw new ApiError(404, "spouse_agent_not_set", "לליד של בן/בת הזוג לא מוגדר סוכן מטפל בשורנס. יש לבדוק את הליד בשורנס.");
+    const agent = roster.find((row) => row.email === found.agentEmail);
+    if (!agent) {
+      throw new ApiError(
+        404,
+        "spouse_agent_not_found",
+        `הסוכן/ת של בן/בת הזוג (${found.agentEmail}) לא נמצא/ה ברשימת הסוכנים במערכת זו. אם הסוכן/ת אינו/ה בפיילוט, יש לתאם במערכת הישנה.`,
+      );
+    }
     const { data: meetings } = await adminClient()
       .from("bookings")
       .select("*")
