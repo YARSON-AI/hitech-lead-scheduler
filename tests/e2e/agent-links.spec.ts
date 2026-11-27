@@ -18,7 +18,8 @@ async function phone(browser: Browser) {
   return { context, page: await context.newPage() };
 }
 
-test("the agent and the staff can copy an agent's link", async ({ page }) => {
+test("the agent and the staff can copy an agent's link, also on the very first load", async ({ page }) => {
+  await admin().from("agent_links").delete().neq("agent_email", "");
   await login(page, AGENT);
   await page.goto("/agent");
   await expect(page.getByRole("button", { name: /העתקת הקישור/ })).toBeVisible();
