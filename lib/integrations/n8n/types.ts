@@ -78,7 +78,8 @@ export interface N8n {
   directBookingRescheduled(payload: BookingPayload & { previousStart: string }): Promise<void>;
   directBookingCancelled(payload: BookingPayload): Promise<void>;
   customerEmailChanged(payload: BookingPayload & { which: "primary" | "additional"; previousEmail?: string }): Promise<void>;
-  agentEmailChanged(payload: { previousEmail: string; newEmail: string; agentName: string; futureBookings: BookingPayload[] }): Promise<CreatedEvent[]>;
+  agentEmailChanged(payload: { previousEmail: string; newEmail: string; agentName: string }): Promise<void>;
+  agentMeetingsMoved(payload: { previousEmail: string; newEmail: string; agentName: string; bookings: (BookingPayload & { previousOutlookEventId?: string })[] }): Promise<DirectEvent[]>;
   sendCalendarLink(payload: { agentEmail: string; agentName: string }): Promise<void>;
   sendAccountLink(payload: { to: string; name: string; link: string; kind: "invite" | "reinvite" }): Promise<void>;
   sendAlertEmail(payload: { kind: string; agentName?: string }): Promise<void>;

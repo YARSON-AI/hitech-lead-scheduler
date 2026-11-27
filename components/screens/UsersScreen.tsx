@@ -6,6 +6,7 @@ import { Badge, Button } from "@/components/ds";
 import { GLYPH, QuietButton } from "@/components/views/bits";
 import { AddCoordOpen1 } from "@/components/views/staff/dialogs/AddCoordOpen1";
 import { DeactOpen2 } from "@/components/views/staff/dialogs/DeactOpen2";
+import { RenameUserOpen } from "@/components/views/staff/dialogs/RenameUserOpen";
 import { UsersView } from "@/components/views/staff/UsersView";
 import { useToast } from "@/components/shell/ToastProvider";
 import { api, ApiFailure } from "@/lib/client/api";
@@ -32,6 +33,9 @@ export function UsersScreen({ rows }: { rows: UserRow[] }) {
   const [addNameError, setAddNameError] = useState("");
   const [addError, setAddError] = useState("");
   const [deactivating, setDeactivating] = useState<UserRow | null>(null);
+  const [renaming, setRenaming] = useState<UserRow | null>(null);
+  const [renameName, setRenameName] = useState("");
+  const [renameError, setRenameError] = useState("");
   const [busy, setBusy] = useState(false);
 
   async function send(user: UserRow) {
@@ -69,6 +73,29 @@ export function UsersScreen({ rows }: { rows: UserRow[] }) {
     }
   }
 
+  function openRename(user: UserRow) {
+    setRenaming(user);
+    setRenameName(user.name);
+    setRenameError("");
+  }
+
+  async function confirmRename() {
+    if (!renaming?.userId) return;
+    const name = renameName.trim();
+    if (name.length < 2) return setRenameError("יש להזין שם");
+    setBusy(true);
+    try {
+      await api("/api/app/users/rename", { userId: renaming.userId, name });
+      toast("השם עודכן", name);
+      setRenaming(null);
+      router.refresh();
+    } catch (failure) {
+      setRenameError(failure instanceof ApiFailure ? failure.message : "משהו השתבש. נסה/י שוב.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function confirmDeactivate() {
     if (!deactivating?.userId) return;
     setBusy(true);
@@ -91,6 +118,7 @@ export function UsersScreen({ rows }: { rows: UserRow[] }) {
       ) : (
         <QuietButton paths={GLYPH.RESEND} label="שליחה מחדש" onClick={() => send(user)} />
       )}
+      {user.kind !== "agent" && user.userId && <QuietButton paths={GLYPH.PENCIL} label="עריכת שם" onClick={() => openRename(user)} />}
       {user.status === "active" && !user.self && <QuietButton paths={GLYPH.BAN} label="השבתה" onClick={() => setDeactivating(user)} tone="danger" />}
     </div>
   );
@@ -159,6 +187,24 @@ export function UsersScreen({ rows }: { rows: UserRow[] }) {
         </Button>
       </div>
     ),
+    renameOpen: !!renaming,
+    closeRename: () => setRenaming(null),
+    renameName,
+    onRenameName: (event: { target: { value: string } }) => {
+      setRenameName(event.target.value);
+      setRenameError("");
+    },
+    renameErr: renameError,
+    renameFooter: (
+      <div style={{ display: "flex", gap: 12 }}>
+        <Button size="md" loading={busy} onClick={confirmRename}>
+          שמירה
+        </Button>
+        <Button variant="ghost" size="md" onClick={() => setRenaming(null)}>
+          ביטול
+        </Button>
+      </div>
+    ),
     deactOpen: !!deactivating,
     closeDeact: () => setDeactivating(null),
     deactDesc: deactivating ? `${deactivating.name} ● ${deactivating.email}` : "",
@@ -179,6 +225,7 @@ export function UsersScreen({ rows }: { rows: UserRow[] }) {
       <UsersView v={v} />
       <AddCoordOpen1 v={v} />
       <DeactOpen2 v={v} />
+      <RenameUserOpen v={v} />
     </>
   );
 }

@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 import { LoginView } from "@/components/views/auth/LoginView";
 import { api, ApiFailure } from "@/lib/client/api";
 
-export function LoginScreen() {
+export function LoginScreen({ next }: { next?: string }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -18,8 +18,8 @@ export function LoginScreen() {
     setBusy(true);
     setError("");
     try {
-      const { next } = await api<{ next: string }>("/api/app/auth/login", { email, password });
-      window.location.assign(next);
+      const result = await api<{ next: string }>("/api/app/auth/login", { email, password, next });
+      window.location.assign(result.next);
     } catch (failure) {
       setBusy(false);
       if (failure instanceof ApiFailure && failure.code === "locked") setLocked(true);

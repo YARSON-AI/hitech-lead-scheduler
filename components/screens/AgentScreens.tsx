@@ -10,6 +10,7 @@ import { AgentMeetingDetailView } from "@/components/views/agent/MeetingDetailVi
 import { AgentMeetingsView } from "@/components/views/agent/MeetingsView";
 import { AgentOverridesView } from "@/components/views/agent/OverridesView";
 import { AgentRescheduleView } from "@/components/views/agent/RescheduleView";
+import { Pager } from "@/components/views/Pager";
 import { TeamsLink, teamsState } from "@/components/views/TeamsLink";
 import { useToast } from "@/components/shell/ToastProvider";
 import type { BookingRow } from "@/lib/booking/types";
@@ -31,7 +32,25 @@ const hasEnded = (row: BookingRow) => new Date(row.end_at).getTime() < Date.now(
 
 type MeetingsTab = "upcoming" | "past" | "cancelled";
 
-export function AgentMeetingsScreen({ meetings, past, pastCount, cancelled, initialTab, linkUrl }: { meetings: BookingRow[]; past: BookingRow[]; pastCount: number; cancelled: BookingRow[]; initialTab: MeetingsTab; linkUrl: string | null }) {
+export function AgentMeetingsScreen({
+  meetings,
+  past,
+  pastCount,
+  cancelled,
+  cancelledCount,
+  initialTab,
+  page,
+  linkUrl,
+}: {
+  meetings: BookingRow[];
+  past: BookingRow[];
+  pastCount: number;
+  cancelled: BookingRow[];
+  cancelledCount: number;
+  initialTab: MeetingsTab;
+  page: number;
+  linkUrl: string | null;
+}) {
   const router = useRouter();
   const [tab, setTab] = useState(initialTab);
   const showCancelled = tab === "cancelled";
@@ -76,7 +95,7 @@ export function AgentMeetingsScreen({ meetings, past, pastCount, cancelled, init
           agMtTabs: [
             { value: "upcoming", label: "עתידיות", count: meetings.length },
             { value: "past", label: "עברו", count: pastCount },
-            { value: "cancelled", label: "מבוטלות", count: cancelled.length },
+            { value: "cancelled", label: "מבוטלות", count: cancelledCount },
           ],
           agMtTab: tab,
           onAgMtTab: (value: MeetingsTab) => {
@@ -91,6 +110,13 @@ export function AgentMeetingsScreen({ meetings, past, pastCount, cancelled, init
         <Card padding="lg">
           <EmptyState icon="calendar" title="אין פגישות קרובות" description="פגישות חדשות שייקבעו לך יופיעו כאן." />
         </Card>
+      )}
+      {(showPast || showCancelled) && (
+        <Pager
+          page={page}
+          total={showPast ? pastCount : cancelledCount}
+          onPage={(next) => router.replace(`/agent?tab=${tab}${next > 1 ? `&page=${next}` : ""}`)}
+        />
       )}
       {showPast && past.length === 0 && (
         <Card padding="lg">

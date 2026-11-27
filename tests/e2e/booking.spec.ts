@@ -142,6 +142,12 @@ test("a spouse meeting follows the partner's most recently booked meeting", asyn
 });
 
 test("the lead form works from the keyboard", async ({ page }) => {
+  const { data: partner } = await admin().from("bookings").select("id").eq("lead_number", "10001").eq("status", "confirmed").limit(1);
+  if (!partner?.length) {
+    const manual = { mode: "manual", agentId: AGENT_ID, leadNumber: "10001" };
+    const { date, time } = await firstSlot(page, manual);
+    expect((await postJson(page, "/api/app/bookings", { ...manual, date, time, forced: false })).status()).toBe(200);
+  }
   await page.goto("/");
   await page.locator("input").first().fill("10002");
   await page.keyboard.press("Tab");

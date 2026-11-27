@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { admin, AGENT, COORDINATOR, D, login, loginManager, OTHER_AGENT, outbox, PASSWORD, postJson, ORIGIN, removeUser } from "./helpers";
+import { admin, AGENT, COORDINATOR, D, envValue, login, loginManager, OTHER_AGENT, outbox, PASSWORD, postJson, ORIGIN, removeUser } from "./helpers";
 
 test.describe.configure({ mode: "serial" });
 
@@ -198,23 +198,34 @@ test("the calendar view explains slots to managers only, without titles", async 
   expect((await page.request.get(`/api/app/agents/recAgent001/calendar?from=${today}&days=7`)).status()).toBe(403);
 });
 
-test("changing an agent's email moves their meetings and disconnects the calendar", async ({ page }) => {
+test("changing an agent's email disconnects the calendar and moves the meetings once it connects", async ({ page, request }) => {
   await loginManager(page);
   const agentId = "recAgent003";
-  const { data: list } = await admin().from("bookings").select("id, teams_join_url").eq("agent_email", `yossi@${D}`).eq("status", "confirmed").gte("start_at", new Date().toISOString());
+  const { data: list } = await admin().from("bookings").select("id, outlook_event_id").eq("agent_email", `yossi@${D}`).eq("status", "confirmed").gte("start_at", new Date().toISOString());
   const newEmail = `yossi.new@${D}`;
+  const cron = () => request.get("/api/cron/booking-checks", { headers: { authorization: `Bearer ${envValue("CRON_SECRET")}` } });
   expect((await postJson(page, `/api/app/agents/${agentId}/email`, { email: `manager@${D}` })).status()).toBe(409);
   expect((await postJson(page, `/api/app/agents/${agentId}/email`, { email: newEmail })).status()).toBe(200);
+  const { data: connection } = await admin().from("calendar_connections").select("connected").eq("agent_email", newEmail).single();
+  expect(connection!.connected).toBe(false);
+
+  await cron();
   for (const booking of list ?? []) {
     const after = await row(booking.id);
     expect(after.agent_email).toBe(newEmail);
+    expect(after.outlook_event_id).toBe(booking.outlook_event_id);
   }
-  const { data: connection } = await admin().from("calendar_connections").select("connected").eq("agent_email", newEmail).single();
-  expect(connection!.connected).toBe(false);
-  const response = await postJson(page, `/api/app/agents/${agentId}/email`, { email: `yossi@${D}` });
-  expect(response.status()).toBe(200);
-  await postJson(page, "/api/app/public/dev-stub", { reconnect: `yossi@${D}` });
+
   await postJson(page, "/api/app/public/dev-stub", { reconnect: newEmail });
+  await cron();
+  for (const booking of list ?? []) expect((await row(booking.id)).outlook_event_id).not.toBe(booking.outlook_event_id);
+  const { data: move } = await admin().from("agent_email_moves").select("moved_at").eq("new_email", newEmail).order("created_at", { ascending: false }).limit(1).single();
+  expect(move!.moved_at).not.toBeNull();
+
+  expect((await postJson(page, `/api/app/agents/${agentId}/email`, { email: `yossi@${D}` })).status()).toBe(200);
+  await postJson(page, "/api/app/public/dev-stub", { reconnect: `yossi@${D}` });
+  await cron();
+  await admin().from("agent_email_moves").delete().like("new_email", "yossi%");
   await admin().from("calendar_connections").delete().like("agent_email", "yossi%");
   await admin().from("alerts").delete().like("agent_email", "yossi%");
 });

@@ -11,7 +11,7 @@ interface Enrollment {
   secret: string;
 }
 
-export function TwoStepScreen({ factorId }: { factorId: string | null }) {
+export function TwoStepScreen({ factorId, next }: { factorId: string | null; next: string }) {
   const [enrollment, setEnrollment] = useState<Enrollment | null>(null);
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
@@ -36,7 +36,7 @@ export function TwoStepScreen({ factorId }: { factorId: string | null }) {
     setError("");
     try {
       await api("/api/app/auth/mfa/verify", { factorId: activeFactor, code });
-      window.location.assign("/admin");
+      window.location.assign(next);
     } catch (failure) {
       setBusy(false);
       setError(failure instanceof ApiFailure ? failure.message : "משהו השתבש. נסה/י שוב.");

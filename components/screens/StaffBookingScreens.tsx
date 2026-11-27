@@ -11,6 +11,7 @@ import { AlertsView } from "@/components/views/staff/AlertsView";
 import { BookingDetailView } from "@/components/views/staff/BookingDetailView";
 import { BookingsView } from "@/components/views/staff/BookingsView";
 import { NewBookingView } from "@/components/views/staff/NewBookingView";
+import { Pager } from "@/components/views/Pager";
 import { TeamsLink, teamsState } from "@/components/views/TeamsLink";
 import { useToast } from "@/components/shell/ToastProvider";
 import type { BookingEvent, BookingRow } from "@/lib/booking/types";
@@ -59,19 +60,22 @@ export interface BookingsData {
   counts: { upcoming: number; past: number; cancelled: number };
   agentOptions: { value: string; label: string }[];
   range: string;
+  page: number;
+  total: number;
+  sort: { key: string; dir: "asc" | "desc" };
 }
 
-export function BookingsScreen({ rows, counts, agentOptions, range }: BookingsData) {
+export function BookingsScreen({ rows, counts, agentOptions, range, page, total, sort }: BookingsData) {
   const router = useRouter();
   const path = usePathname();
   const params = useSearchParams();
   const common = useCommonVM();
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [search, setSearch] = useState(params.get("q") ?? "");
-  const [sort, setSort] = useState<{ key: string; dir: "asc" | "desc" }>({ key: "start", dir: range === "upcoming" ? "asc" : "desc" });
 
   const setParam = (changes: Record<string, string | null>) => {
     const next = new URLSearchParams(params.toString());
+    if (!("page" in changes)) next.delete("page");
     for (const [key, value] of Object.entries(changes)) {
       if (value) next.set(key, value);
       else next.delete(key);
@@ -87,13 +91,7 @@ export function BookingsScreen({ rows, counts, agentOptions, range }: BookingsDa
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [search]);
 
-  const sorted = [...rows].sort((a, b) => {
-    const value = (row: BookingRow) => (sort.key === "customer" ? row.customer_name : sort.key === "agent" ? row.agent_name : row.start_at);
-    const order = value(a).localeCompare(value(b), "he");
-    return sort.dir === "asc" ? order : -order;
-  });
-
-  const bookingRows = sorted.map((row) => ({
+  const bookingRows = rows.map((row) => ({
     id: row.id,
     start: row.start_at,
     time: fmtRange(row.start_at, row.end_at),
@@ -166,47 +164,50 @@ export function BookingsScreen({ rows, counts, agentOptions, range }: BookingsDa
   const to = params.get("to");
 
   return (
-    <BookingsView
-      v={{
-        ...common,
-        rangeTabs: [
-          { value: "upcoming", label: "עתידיות", count: counts.upcoming },
-          { value: "past", label: "עברו", count: counts.past },
-          { value: "cancelled", label: "מבוטלות", count: counts.cancelled },
-        ],
-        range,
-        onRange: (value: string) => setParam({ range: value }),
-        filterBtnVariant: filtersOpen ? "primary" : "outline",
-        toggleFilters: () => setFiltersOpen(!filtersOpen),
-        showFilters: !common.isPhone || filtersOpen,
-        search,
-        onSearch: (event: Change) => setSearch(event.target.value),
-        agentFilterOptions: [{ value: "", label: "כל הסוכנים" }, ...agentOptions],
-        agentFilter: params.get("agent") ?? "",
-        onAgentFilter: (value: string) => setParam({ agent: value || null }),
-        fromField: <DateField value={from ? localDate(from) : null} onChange={(date) => setParam({ from: isoDate(date) })} placeholder="בחירת תאריך" />,
-        toField: <DateField value={to ? localDate(to) : null} onChange={(date) => setParam({ to: isoDate(date) })} placeholder="בחירת תאריך" />,
-        bookingColumns,
-        bookingRows,
-        goDetail: (row: Row) => go(row.id),
-        sortKey: sort.key,
-        sortDir: sort.dir,
-        onSort: (key: string, dir: "asc" | "desc") => setSort({ key, dir }),
-        stop: (event: { stopPropagation: () => void }) => event.stopPropagation(),
-        videoIcon: <Glyph paths={GLYPH.VIDEO} size={15} />,
-        pinIcon: <Glyph paths={PIN} size={15} />,
-        bookingCards: bookingRows.map((row) => ({
-          ...row,
-          go: () => go(row.id),
-          statusTone: STATUS[row.status][0],
-          statusIcon: STATUS[row.status][1],
-          statusLabel: STATUS[row.status][2],
-          onsite: !row.remote,
-          teams: row.remote ? <TeamsLink url={row.raw.teams_join_url} state={teamsState(row.raw)} variant="compact" /> : null,
-          leadEl: <LeadLink lead={row.lead} />,
-        })),
-      }}
-    />
+    <>
+      <BookingsView
+        v={{
+          ...common,
+          rangeTabs: [
+            { value: "upcoming", label: "עתידיות", count: counts.upcoming },
+            { value: "past", label: "עברו", count: counts.past },
+            { value: "cancelled", label: "מבוטלות", count: counts.cancelled },
+          ],
+          range,
+          onRange: (value: string) => setParam({ range: value, sort: null, dir: null }),
+          filterBtnVariant: filtersOpen ? "primary" : "outline",
+          toggleFilters: () => setFiltersOpen(!filtersOpen),
+          showFilters: !common.isPhone || filtersOpen,
+          search,
+          onSearch: (event: Change) => setSearch(event.target.value),
+          agentFilterOptions: [{ value: "", label: "כל הסוכנים" }, ...agentOptions],
+          agentFilter: params.get("agent") ?? "",
+          onAgentFilter: (value: string) => setParam({ agent: value || null }),
+          fromField: <DateField value={from ? localDate(from) : null} onChange={(date) => setParam({ from: isoDate(date) })} placeholder="בחירת תאריך" />,
+          toField: <DateField value={to ? localDate(to) : null} onChange={(date) => setParam({ to: isoDate(date) })} placeholder="בחירת תאריך" />,
+          bookingColumns,
+          bookingRows,
+          goDetail: (row: Row) => go(row.id),
+          sortKey: sort.key,
+          sortDir: sort.dir,
+          onSort: (key: string, dir: "asc" | "desc") => setParam({ sort: key, dir }),
+          stop: (event: { stopPropagation: () => void }) => event.stopPropagation(),
+          videoIcon: <Glyph paths={GLYPH.VIDEO} size={15} />,
+          pinIcon: <Glyph paths={PIN} size={15} />,
+          bookingCards: bookingRows.map((row) => ({
+            ...row,
+            go: () => go(row.id),
+            statusTone: STATUS[row.status][0],
+            statusIcon: STATUS[row.status][1],
+            statusLabel: STATUS[row.status][2],
+            onsite: !row.remote,
+            teams: row.remote ? <TeamsLink url={row.raw.teams_join_url} state={teamsState(row.raw)} variant="compact" /> : null,
+            leadEl: <LeadLink lead={row.lead} />,
+          })),
+        }}
+      />
+      <Pager page={page} total={total} onPage={(next) => setParam({ page: next > 1 ? String(next) : null })} />
+    </>
   );
 }
 

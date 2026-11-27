@@ -1,10 +1,14 @@
 import { redirect } from "next/navigation";
 import { LoginScreen } from "@/components/screens/LoginScreen";
 import { currentActor } from "@/lib/auth/actor";
-import { homeFor } from "@/lib/auth/types";
+import { returnPath, twoStepPath } from "@/lib/auth/types";
 
-export default async function LoginPage() {
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
+  const { next } = await searchParams;
   const actor = await currentActor();
-  if (actor) redirect(actor.role === "manager" && actor.aal !== "aal2" ? "/login/two-step" : homeFor(actor.role));
-  return <LoginScreen />;
+  if (actor) {
+    const target = returnPath(next, actor.role);
+    redirect(actor.role === "manager" && actor.aal !== "aal2" ? twoStepPath(target) : target);
+  }
+  return <LoginScreen next={typeof next === "string" ? next : undefined} />;
 }

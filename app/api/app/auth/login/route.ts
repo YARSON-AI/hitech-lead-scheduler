@@ -1,10 +1,10 @@
 import { z } from "zod";
-import { homeFor, type Role } from "@/lib/auth/types";
+import { returnPath, twoStepPath, type Role } from "@/lib/auth/types";
 import { ApiError, clientIp, hitRateLimit, publicRoute } from "@/lib/http/route";
 import { adminClient } from "@/lib/supabase/admin";
 import { serverClient } from "@/lib/supabase/server";
 
-const schema = z.strictObject({ email: z.string().trim().toLowerCase().email().max(254), password: z.string().min(1).max(200) });
+const schema = z.strictObject({ email: z.string().trim().toLowerCase().email().max(254), password: z.string().min(1).max(200), next: z.string().max(500).optional() });
 
 const wrong = () => new ApiError(401, "wrong_credentials", "מייל או סיסמה שגויים");
 
@@ -24,5 +24,6 @@ export const POST = publicRoute({ schema }, async ({ body, request }) => {
   }
   await adminClient().rpc("clear_rate_limit", { p_key: key });
   const role = profile.role as Role;
-  return { next: role === "manager" ? "/login/two-step" : homeFor(role) };
+  const next = returnPath(body.next, role);
+  return { next: role === "manager" ? twoStepPath(next) : next };
 });

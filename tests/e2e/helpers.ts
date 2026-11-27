@@ -5,6 +5,8 @@ import fs from "node:fs";
 import { assertSafeEnvironment } from "../../lib/env/guard";
 
 export function envValue(name: string): string {
+  if (process.env[name]) return process.env[name]!;
+  if (!fs.existsSync(".env.local")) return "";
   const line = fs.readFileSync(".env.local", "utf8").split("\n").find((row) => row.startsWith(`${name}=`));
   return (line ?? "").slice(name.length + 1).replace(/^"|"$/g, "");
 }

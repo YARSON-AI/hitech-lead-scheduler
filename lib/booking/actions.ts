@@ -8,7 +8,7 @@ import { CANCEL_TAGS, n8n, type CancelledBy } from "@/lib/integrations/n8n";
 import { adminClient } from "@/lib/supabase/admin";
 import { traceIds, traceStep } from "@/lib/trace";
 import { agentFreeSlots, contextFor, loadAgents, loadSettings, type SlotQuery } from "./availability";
-import { agentByEmail, agentById, handoffFailed, raiseAlert, recordEvent, slotTaken, toPayload } from "./core";
+import { agentByEmail, agentById, handoffFailed, raiseAlert, recordEvent, slotTaken, toPayload, type EventActor } from "./core";
 import type { BookingRow } from "./types";
 
 const user = (actor: Actor) => ({ kind: "user" as const, actor });
@@ -77,7 +77,38 @@ async function updateRow(id: string, change: Record<string, unknown>): Promise<B
 
 export async function reschedule(actor: Actor, id: string, startIso: string, forced: boolean): Promise<BookingRow> {
   if (forced && actor.role === "agent") throw forbidden();
-  const row = await bookingFor(actor, id);
+  return move(await bookingFor(actor, id), startIso, forced, user(actor));
+}
+
+export async function moveReportedMeeting(leadId: string, startIso: string): Promise<BookingRow | null> {
+  const db = adminClient();
+  const { data } = await db
+    .from("bookings")
+    .select("*")
+    .eq("lead_id", leadId)
+    .eq("source", "staff")
+    .eq("status", "confirmed")
+    .lt("start_at", stamp())
+    .order("start_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (!data) return null;
+  const row = data as BookingRow;
+  traceIds({ bookingId: row.id });
+  const { data: profile } = await db.from("profiles").select("id, email, full_name").eq("agent_email", row.agent_email).eq("role", "agent").eq("status", "active").maybeSingle();
+  const by: EventActor = profile
+    ? { kind: "user", actor: { id: profile.id, email: profile.email, name: profile.full_name, role: "agent", agentEmail: row.agent_email, aal: "aal1" } }
+    : { kind: "system" };
+  try {
+    return await move(row, startIso, false, by);
+  } catch (error) {
+    if (error instanceof ApiError && (error.code === "slot_taken" || error.code === "agent_gone")) return move(row, startIso, true, by);
+    throw error;
+  }
+}
+
+async function move(row: BookingRow, startIso: string, forced: boolean, by: EventActor): Promise<BookingRow> {
+  const id = row.id;
   if (row.status !== "confirmed") throw new ApiError(409, "not_active", "הפגישה בוטלה");
   const start = new Date(startIso);
   if (start.getTime() <= Date.now()) throw new ApiError(400, "past_time", "יש לבחור מועד עתידי");
@@ -103,8 +134,8 @@ export async function reschedule(actor: Actor, id: string, startIso: string, for
     throw handoffFailed();
   }
   if (replacedMeetingId) updated = await updateRow(id, { surense_meeting_id: replacedMeetingId });
-  await recordEvent(user(actor), id, "rescheduled", { before, after: { start: updated.start_at, end: updated.end_at } });
-  if (forced) await recordEvent(user(actor), id, "forced", { after: { start: updated.start_at } });
+  await recordEvent(by, id, "rescheduled", { before, after: { start: updated.start_at, end: updated.end_at } });
+  if (forced) await recordEvent(by, id, "forced", { after: { start: updated.start_at } });
   return updated;
 }
 

@@ -168,7 +168,12 @@ export const stubN8n: N8n = {
       state.emailChanges[original] = payload.newEmail;
       if (!state.disconnected.includes(payload.newEmail)) state.disconnected.push(payload.newEmail);
     });
-    return payload.futureBookings.map(created);
+  },
+
+  async agentMeetingsMoved(payload) {
+    if (shouldFail("agentMeetingsMoved")) throw new IntegrationError("agentMeetingsMoved");
+    send("agent.meetings_moved", payload);
+    return payload.bookings.map((booking) => ({ outlookEventId: `stub-event-${crypto.randomUUID()}`, teamsJoinUrl: teamsLink(booking) }));
   },
 
   async sendCalendarLink(payload) {

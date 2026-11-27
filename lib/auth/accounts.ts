@@ -152,6 +152,16 @@ export async function deactivate(actor: Actor, userId: string): Promise<void> {
   await audit(actor, profile.email, "deactivated");
 }
 
+export async function renameUser(actor: Actor, userId: string, name: string): Promise<void> {
+  const db = adminClient();
+  const { data: profile } = await db.from("profiles").select("email, full_name, role").eq("id", userId).maybeSingle();
+  if (!profile || profile.role === "agent") throw notFound();
+  if (profile.full_name === name) return;
+  const { error } = await db.from("profiles").update({ full_name: name }).eq("id", userId);
+  if (error) throw error;
+  await audit(actor, profile.email, "renamed", { before: profile.full_name, after: name });
+}
+
 export async function inviteIsOpen(token: string): Promise<{ email: string } | null> {
   const db = adminClient();
   const { data: invite } = await db

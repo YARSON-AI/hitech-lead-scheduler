@@ -52,6 +52,8 @@ const RESULTS = {
   directBookingCreated: z.object({ outlookEventId: z.string(), teamsJoinUrl: optionalText }),
   directBookingRescheduled: nothing,
   directBookingCancelled: nothing,
+  agentEmailChanged: nothing,
+  agentMeetingsMoved: z.object({ events: z.array(z.object({ outlookEventId: z.string(), teamsJoinUrl: optionalText })) }),
   sendCalendarLink: nothing,
   sendAccountLink: nothing,
   sendAlertEmail: nothing,
@@ -153,8 +155,12 @@ export const liveN8n: N8n = {
     await call("directBookingCancelled", payload);
   },
 
-  async agentEmailChanged() {
-    throw new IntegrationError("agentEmailChanged");
+  async agentEmailChanged(payload) {
+    await call("agentEmailChanged", payload);
+  },
+
+  async agentMeetingsMoved(payload) {
+    return (await call("agentMeetingsMoved", payload)).events;
   },
 
   async sendCalendarLink(payload) {

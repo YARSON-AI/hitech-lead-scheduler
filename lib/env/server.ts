@@ -20,6 +20,7 @@ const schema = z
     AIRTABLE_MODE: z.enum(["stub", "live"]).default("stub"),
     N8N_GATEWAY_URL: z.string().url().startsWith("https://").optional(),
     N8N_GATEWAY_SECRET: z.string().min(32).optional(),
+    N8N_INBOUND_TEST_SECRET: z.string().min(32).optional(),
     AIRTABLE_API_TOKEN: z.string().optional(),
     AIRTABLE_BASE_ID: z.string().optional(),
     AIRTABLE_AGENTS_TABLE_ID: z.string().optional(),

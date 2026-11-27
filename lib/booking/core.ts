@@ -7,7 +7,6 @@ import { ApiError } from "@/lib/http/route";
 import { airtable, type RosterAgent } from "@/lib/integrations/airtable";
 import { n8n, type BookingPayload, type ValidatedLead } from "@/lib/integrations/n8n";
 import { adminClient } from "@/lib/supabase/admin";
-import { serverEnv } from "@/lib/env/server";
 import { traceIds, traceStep } from "@/lib/trace";
 import { contextFor, loadAgents, loadSettings, slotsForPool, type SlotQuery } from "./availability";
 import type { BookingRow } from "./types";
@@ -98,10 +97,6 @@ export async function validateLead(number: string, reuseRecent = false): Promise
   }
   recentLeads.set(number, { at: Date.now(), lead });
   return lead;
-}
-
-export function refuseWithoutWorkflow(): void {
-  if (serverEnv().N8N_MODE === "live") throw new ApiError(503, "not_available", "הפעולה אינה זמינה עדיין");
 }
 
 export async function raiseAlert(kind: string, details: { agentEmail?: string; agentName?: string; bookingId?: string }): Promise<void> {

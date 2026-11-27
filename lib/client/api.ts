@@ -17,7 +17,7 @@ export async function api<T = { ok: true }>(path: string, body?: unknown, method
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
     if (response.status === 401 && typeof window !== "undefined" && !path.includes("/auth/")) {
-      window.location.assign("/login");
+      window.location.assign(`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
     }
     throw new ApiFailure(data.error ?? "server_error", data.message ?? "משהו השתבש. נסה/י שוב.", response.status);
   }

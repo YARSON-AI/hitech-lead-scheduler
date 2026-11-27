@@ -1619,8 +1619,18 @@ function PageHeader({
   onLogout,
   logoSrc = "assets/logo-horizontal-tagline-teal-1200.png",
   logoHeight = 56,
+  homeHref,
   style
 }) {
+  const logo = /*#__PURE__*/React.createElement("img", {
+    src: logoSrc,
+    alt: "\u05D4\u05D9\u05D9\u05D8\u05E7 \u05E1\u05D5\u05DB\u05E0\u05D5\u05EA \u05DC\u05D1\u05D9\u05D8\u05D5\u05D7",
+    style: {
+      height: logoHeight,
+      width: "auto",
+      flexShrink: 0
+    }
+  });
   return /*#__PURE__*/React.createElement("header", {
     style: {
       display: "flex",
@@ -1630,15 +1640,13 @@ function PageHeader({
       padding: "16px 24px",
       ...style
     }
-  }, /*#__PURE__*/React.createElement("img", {
-    src: logoSrc,
-    alt: "\u05D4\u05D9\u05D9\u05D8\u05E7 \u05E1\u05D5\u05DB\u05E0\u05D5\u05EA \u05DC\u05D1\u05D9\u05D8\u05D5\u05D7",
+  }, homeHref ? /*#__PURE__*/React.createElement("a", {
+    href: homeHref,
     style: {
-      height: logoHeight,
-      width: "auto",
+      display: "flex",
       flexShrink: 0
     }
-  }), /*#__PURE__*/React.createElement("div", {
+  }, logo) : logo, /*#__PURE__*/React.createElement("div", {
     style: {
       display: "flex",
       alignItems: "center",

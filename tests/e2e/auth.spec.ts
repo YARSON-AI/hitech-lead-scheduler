@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { admin, AGENT, COORDINATOR, D, fillLogin, login, loginManager, MANAGER, postJson, linkInOutbox, removeUser, userByEmail, waitForLink } from "./helpers";
+import { admin, AGENT, COORDINATOR, D, fillLogin, login, loginManager, MANAGER, PASSWORD, postJson, linkInOutbox, removeUser, userByEmail, waitForLink } from "./helpers";
 
 const NEW_AGENT = `neta@${D}`;
 const NEW_COORD = `e2e-coord@${D}`;
@@ -129,4 +129,30 @@ test("a manager adds a coordinator by email", async ({ page, browser }) => {
   await expect(coordinator).toHaveURL(/\/admin$/);
   expect(await userByEmail(NEW_COORD)).not.toBeNull();
   await context.close();
+});
+
+test("sign-in returns to the page that was asked for", async ({ page }) => {
+  await admin().rpc("clear_rate_limit", { p_key: "login-ip:::1" });
+  await page.goto("/admin/links");
+  await expect(page).toHaveURL(/\/login\?next=/);
+  const inputs = page.locator("input");
+  await inputs.nth(0).fill(COORDINATOR);
+  await inputs.nth(1).fill(PASSWORD);
+  await page.locator('button[type="submit"]').click();
+  await page.waitForURL(/\/admin\/links$/);
+  await page.locator("header a").first().click();
+  await page.waitForURL(/\/admin$/);
+});
+
+test("a manager edits a staff member's name", async ({ page }) => {
+  const email = `coordinator2@${D}`;
+  const { data: before } = await admin().from("profiles").select("full_name").eq("email", email).single();
+  await loginManager(page);
+  await page.goto("/admin/users");
+  await page.locator("tr", { hasText: email }).getByRole("button", { name: "עריכת שם" }).click();
+  const field = page.getByRole("dialog").locator("input");
+  await field.fill("שם בדיקה חדש");
+  await page.getByRole("dialog").getByRole("button", { name: "שמירה" }).click();
+  await expect(page.locator("tr", { hasText: email })).toContainText("שם בדיקה חדש");
+  await admin().from("profiles").update({ full_name: before!.full_name }).eq("email", email);
 });

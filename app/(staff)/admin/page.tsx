@@ -5,10 +5,13 @@ import { STAFF } from "@/lib/auth/types";
 import type { BookingRow } from "@/lib/booking/types";
 import { addDays } from "@/lib/engine/time";
 import { fromWall } from "@/lib/engine/time";
+import { pageOf, rowsFor } from "@/lib/booking/paging";
 import { agentDirectory } from "@/lib/integrations/airtable";
 import { serverClient } from "@/lib/supabase/server";
 
-type Search = { range?: string; q?: string; agent?: string; from?: string; to?: string };
+type Search = { range?: string; q?: string; agent?: string; from?: string; to?: string; page?: string; sort?: string; dir?: string };
+
+const SORT: Record<string, string> = { start: "start_at", customer: "customer_name", agent: "agent_name" };
 
 const clean = (value: string) => value.replace(/[,()%*"\\]/g, " ").trim();
 const validDate = (value?: string) => (value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null);
@@ -20,7 +23,11 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
   const supabase = await serverClient();
   const now = new Date().toISOString();
 
-  let query = supabase.from("bookings").select("*").limit(300);
+  const sort = SORT[params.sort ?? ""] ? params.sort! : "start";
+  const dir = params.dir === "asc" || params.dir === "desc" ? params.dir : range === "upcoming" ? "asc" : "desc";
+  const page = pageOf(params.page);
+
+  let query = supabase.from("bookings").select("*", { count: "exact" });
   if (range === "cancelled") query = query.eq("status", "cancelled");
   else query = query.eq("status", "confirmed");
   if (range === "upcoming") query = query.gte("end_at", now);
@@ -35,8 +42,8 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
 
   const count = async (build: (base: ReturnType<typeof baseCount>) => ReturnType<typeof baseCount>) => (await build(baseCount())).count ?? 0;
   const baseCount = () => supabase.from("bookings").select("id", { count: "exact", head: true });
-  const [{ data }, upcoming, past, cancelled, roster] = await Promise.all([
-    query.order("start_at", { ascending: range === "upcoming" }),
+  const [{ data, count: total }, upcoming, past, cancelled, roster] = await Promise.all([
+    query.order(SORT[sort], { ascending: dir === "asc" }).order("id").range(...rowsFor(page)),
     count((base) => base.eq("status", "confirmed").gte("end_at", now)),
     count((base) => base.eq("status", "confirmed").lt("end_at", now)),
     count((base) => base.eq("status", "cancelled")),
@@ -50,6 +57,9 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
         counts={{ upcoming, past, cancelled }}
         agentOptions={roster.map((agent) => ({ value: agent.email, label: agent.name })).sort((a, b) => a.label.localeCompare(b.label, "he"))}
         range={range}
+        page={page}
+        total={total ?? 0}
+        sort={{ key: sort, dir }}
       />
     </Suspense>
   );

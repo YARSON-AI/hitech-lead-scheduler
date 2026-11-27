@@ -72,7 +72,7 @@ export function StaffShell({
   return (
     <ToastProvider>
       <div style={{ maxWidth: 1360, margin: "0 auto", minHeight: "100vh", display: "flex", flexDirection: "column" }}>
-        <PageHeader userName={userName} onLogout={logout} logoSrc="/brand/logo.png" />
+        <PageHeader userName={userName} onLogout={logout} logoSrc="/brand/logo.png" homeHref="/admin" />
         <div style={{ display: "flex", alignItems: "stretch", gap: 0, flexWrap: "wrap", flex: 1 }}>
           <nav
             aria-label="ניווט ראשי"

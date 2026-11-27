@@ -1,11 +1,11 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { bookingSystem } from "@/lib/env/mode";
-import { homeFor, type Role } from "@/lib/auth/types";
+import { homeFor, twoStepPath, type Role } from "@/lib/auth/types";
 
 const LEGACY_API = /^\/api\/(agents|auth|calcom|delete-allday-event|document-manual-assignment|specializations|spouse-meeting|validate-leads)(\/|$)/;
-const ENGINE_ONLY = /^\/(login|set-password|admin|agent|b|dev)(\/|$)|^\/api\/(app|cron)(\/|$)/;
-const PUBLIC = /^\/(set-password|b|dev)(\/|$)|^\/api\/app\/public(\/|$)|^\/api\/app\/auth\/(login|set-password|logout)$|^\/api\/cron(\/|$)/;
+const ENGINE_ONLY = /^\/(login|set-password|admin|agent|b|dev)(\/|$)|^\/api\/(app|cron|n8n)(\/|$)/;
+const PUBLIC = /^\/(set-password|b|dev)(\/|$)|^\/api\/app\/public(\/|$)|^\/api\/app\/auth\/(login|set-password|logout)$|^\/api\/(cron|n8n)(\/|$)/;
 const LOGIN = /^\/login\/?$/;
 const TWO_STEP = /^\/login\/two-step\/?$/;
 
@@ -79,22 +79,24 @@ export async function proxy(request: NextRequest) {
     return secured(target, path, csp);
   };
   const done = () => secured(response, path, csp);
+  const asked = path === "/" ? "" : path + request.nextUrl.search;
+  const toLogin = () => redirect(asked ? `/login?next=${encodeURIComponent(asked)}` : "/login");
 
   if (!claims) {
     if (LOGIN.test(path)) return done();
     if (path.startsWith("/api/")) {
       return secured(NextResponse.json({ error: "unauthenticated", message: "יש להתחבר מחדש" }, { status: 401 }), path, csp);
     }
-    return redirect("/login");
+    return toLogin();
   }
 
   const role = claims.app_metadata?.role as Role | undefined;
   if (path.startsWith("/api/")) return done();
-  if (!role) return LOGIN.test(path) ? done() : redirect("/login");
+  if (!role) return LOGIN.test(path) ? done() : toLogin();
 
   if (role === "manager") {
     const secondStepDone = claims.aal === "aal2";
-    if (!secondStepDone && !TWO_STEP.test(path) && !LOGIN.test(path)) return redirect("/login/two-step");
+    if (!secondStepDone && !TWO_STEP.test(path) && !LOGIN.test(path)) return redirect(twoStepPath(asked));
     if (secondStepDone && TWO_STEP.test(path)) return redirect(homeFor(role));
   } else if (TWO_STEP.test(path)) {
     return redirect(homeFor(role));

@@ -33,7 +33,7 @@ export function AgentShell({ firstName, meetingCount, children }: { firstName: s
   return (
     <ToastProvider>
       <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column" }}>
-        <PageHeader userName={firstName} onLogout={logout} logoSrc="/brand/logo.png" />
+        <PageHeader userName={firstName} onLogout={logout} logoSrc="/brand/logo.png" homeHref="/agent" />
         <div style={{ padding: "0 16px", maxWidth: 776, width: "100%", margin: "0 auto" }}>
           {!isPhone && <Tabs tabs={tabs} value={current(path)} onChange={onChange} />}
           {isPhone && (
