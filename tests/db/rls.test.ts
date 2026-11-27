@@ -114,8 +114,8 @@ describe("row level security", () => {
     expect((await c.from("holidays").select("date").limit(1)).data ?? []).toEqual([]);
   });
 
-  it("hides the link token hash from every signed-in role", async () => {
-    const { error } = await c.from("booking_links").select("token_hash");
+  it("hides the agent link tokens from every signed-in role", async () => {
+    const { error } = await c.from("agent_links").select("token_hash");
     expect(error).not.toBeNull();
   });
 

@@ -20,7 +20,7 @@ export function AgCancelOpen0({ v }: { v: VM }) {
           </div>
           <TextInput label="סיבה*" placeholder="לקוח החליט להישאר עם הסוכן הקיים שלו" value={v.agCancelReason} onChange={v.onAgCancelReason} />
           <Alert tone="warning">
-            הפגישה תימחק מהיומן, הלקוח/ה יקבל/תקבל הודעת ביטול, והתגית המתאימה תירשם בשורנס.
+            הפגישה תימחק מהיומן והלקוח/ה יקבל/תקבל הודעת ביטול.
           </Alert>
         </div>
       </Dialog>

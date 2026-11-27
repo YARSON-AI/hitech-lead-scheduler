@@ -95,9 +95,7 @@ export function BookingsView({ v }: { v: VM }) {
                     <span style={{ color: "var(--gray-300)", fontSize: "10px", lineHeight: "1" }}>
                       ●
                     </span>
-                    <a href={b.leadUrl} target="_blank" rel="noopener" dir="ltr" onClick={v.stop} style={{ font: "var(--type-body-sm)", fontVariantNumeric: "tabular-nums" }}>
-                      {b.lead}
-                    </a>
+                    {b.leadEl}
                     <span style={{ color: "var(--gray-300)", fontSize: "10px", lineHeight: "1" }}>
                       ●
                     </span>

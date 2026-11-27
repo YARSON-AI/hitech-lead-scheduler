@@ -31,7 +31,7 @@ export interface BookingPayload {
   agentPhone?: string;
   start: string;
   end: string;
-  leadNumber: string;
+  leadNumber?: string;
   leadId?: string;
   customerId?: string;
   interestName?: string;
@@ -44,7 +44,7 @@ export interface BookingPayload {
   additionalCustomerPhone?: string;
   inPersonAddress?: string;
   forced: boolean;
-  source: "staff" | "link";
+  source: "staff" | "agent_link";
   bookedByEmail?: string;
   outlookEventId?: string;
   surenseMeetingId?: string;
@@ -55,6 +55,8 @@ export interface CreatedEvent {
   surenseMeetingId: string;
   teamsJoinUrl?: string;
 }
+
+export type DirectEvent = Omit<CreatedEvent, "surenseMeetingId">;
 
 export type CancelledBy = "customer" | "agent" | "coordinator";
 
@@ -70,8 +72,11 @@ export interface N8n {
   readCalendars(agentEmails: string[], from: string, to: string): Promise<AgentCalendar[]>;
   bookingCreated(payload: BookingPayload & { notes?: string; bookedByName?: string }): Promise<CreatedEvent>;
   bookingRescheduled(payload: BookingPayload & { previousStart: string }): Promise<{ surenseMeetingId?: string }>;
-  bookingCancelled(payload: BookingPayload & { cancelledBy: CancelledBy; tag: string; reason?: string }): Promise<void>;
+  bookingCancelled(payload: BookingPayload & { cancelledBy: CancelledBy; cancelledByName: string; tag: string; reason?: string }): Promise<void>;
   bookingTransferred(payload: BookingPayload & { previousAgentEmail: string; previousOutlookEventId?: string }): Promise<CreatedEvent>;
+  directBookingCreated(payload: BookingPayload): Promise<DirectEvent>;
+  directBookingRescheduled(payload: BookingPayload & { previousStart: string }): Promise<void>;
+  directBookingCancelled(payload: BookingPayload): Promise<void>;
   customerEmailChanged(payload: BookingPayload & { which: "primary" | "additional"; previousEmail?: string }): Promise<void>;
   agentEmailChanged(payload: { previousEmail: string; newEmail: string; agentName: string; futureBookings: BookingPayload[] }): Promise<CreatedEvent[]>;
   sendCalendarLink(payload: { agentEmail: string; agentName: string }): Promise<void>;

@@ -4,7 +4,7 @@ import { createHmac } from "node:crypto";
 import fs from "node:fs";
 import { assertSafeEnvironment } from "../../lib/env/guard";
 
-function envValue(name: string): string {
+export function envValue(name: string): string {
   const line = fs.readFileSync(".env.local", "utf8").split("\n").find((row) => row.startsWith(`${name}=`));
   return (line ?? "").slice(name.length + 1).replace(/^"|"$/g, "");
 }

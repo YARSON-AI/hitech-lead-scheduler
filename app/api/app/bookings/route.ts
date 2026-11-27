@@ -23,6 +23,7 @@ export const POST = route({ roles: STAFF, schema, trace: "booking.create" }, asy
   const row = await createBooking({
     assignment,
     lead,
+    customer: lead,
     start: fromWall(body.date, body.time),
     forced: body.forced,
     address: body.address,

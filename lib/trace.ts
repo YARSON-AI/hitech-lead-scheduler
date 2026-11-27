@@ -8,7 +8,6 @@ interface Trace {
   actorRole: string | null;
   started: number;
   bookingId: string | null;
-  linkId: string | null;
   steps: Record<string, unknown>[];
 }
 
@@ -19,11 +18,10 @@ export function traceStep(step: string, data: Record<string, unknown> = {}): voi
   if (trace) trace.steps.push({ ms: Date.now() - trace.started, step, ...data });
 }
 
-export function traceIds(ids: { bookingId?: string; linkId?: string }): void {
+export function traceIds(ids: { bookingId?: string }): void {
   const trace = store.getStore();
   if (!trace) return;
   trace.bookingId ??= ids.bookingId ?? null;
-  trace.linkId ??= ids.linkId ?? null;
 }
 
 async function save(trace: Trace, ok: boolean, status: number, durationMs: number): Promise<void> {
@@ -34,7 +32,6 @@ async function save(trace: Trace, ok: boolean, status: number, durationMs: numbe
         action: trace.action,
         actor_role: trace.actorRole,
         booking_id: trace.bookingId,
-        link_id: trace.linkId,
         ok,
         status,
         duration_ms: durationMs,
@@ -47,7 +44,7 @@ async function save(trace: Trace, ok: boolean, status: number, durationMs: numbe
 }
 
 export async function withTrace<T>(action: string, actorRole: string | null, run: () => Promise<T>): Promise<T> {
-  const trace: Trace = { action, actorRole, started: Date.now(), bookingId: null, linkId: null, steps: [] };
+  const trace: Trace = { action, actorRole, started: Date.now(), bookingId: null, steps: [] };
   try {
     const result = await store.run(trace, run);
     const durationMs = Date.now() - trace.started;

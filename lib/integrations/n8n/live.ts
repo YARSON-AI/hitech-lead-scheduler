@@ -49,6 +49,9 @@ const RESULTS = {
   bookingCancelled: nothing,
   bookingTransferred: created,
   customerEmailChanged: nothing,
+  directBookingCreated: z.object({ outlookEventId: z.string(), teamsJoinUrl: optionalText }),
+  directBookingRescheduled: nothing,
+  directBookingCancelled: nothing,
   sendCalendarLink: nothing,
   sendAccountLink: nothing,
   sendAlertEmail: nothing,
@@ -136,6 +139,18 @@ export const liveN8n: N8n = {
 
   async customerEmailChanged(payload) {
     await call("customerEmailChanged", payload);
+  },
+
+  async directBookingCreated(payload) {
+    return call("directBookingCreated", payload);
+  },
+
+  async directBookingRescheduled(payload) {
+    await call("directBookingRescheduled", payload);
+  },
+
+  async directBookingCancelled(payload) {
+    await call("directBookingCancelled", payload);
   },
 
   async agentEmailChanged() {

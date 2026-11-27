@@ -19,6 +19,7 @@ export function AgentMeetingsView({ v }: { v: VM }) {
             {v.agSub}
           </p>
         </div>
+        {v.agLinkCard}
         <div style={{ display: "flex" }}>
           <Tabs variant="pills" tabs={v.agMtTabs} value={v.agMtTab} onChange={v.onAgMtTab} />
         </div>

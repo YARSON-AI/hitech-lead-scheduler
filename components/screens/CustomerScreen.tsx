@@ -14,7 +14,7 @@ const DAY_LETTERS = ["א׳", "ב׳", "ג׳", "ד׳", "ה׳", "ו׳", "ש׳"];
 const MONTHS = ["ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני", "יולי", "אוגוסט", "ספטמבר", "אוקטובר", "נובמבר", "דצמבר"];
 const DOWS = ["יום ראשון", "יום שני", "יום שלישי", "יום רביעי", "יום חמישי", "יום שישי", "יום שבת"];
 
-type State = "loading" | "picker" | "empty" | "done" | "booked" | "dead" | "error";
+type State = "loading" | "picker" | "details" | "empty" | "done" | "dead" | "error";
 
 function CustCalendar({ value, onChange, slots, isPhone }: { value: Date | null; onChange: (date: Date) => void; slots: Record<string, string[]>; isPhone: boolean }) {
   const dates = Object.keys(slots).sort();
@@ -106,19 +106,28 @@ function CustCalendar({ value, onChange, slots, isPhone }: { value: Date | null;
   );
 }
 
-export function CustomerScreen({ token }: { token: string }) {
+const EMAIL = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
+const NAME = /^[\p{L}\p{M}][\p{L}\p{M} '"׳״.-]{1,79}$/u;
+
+type Change = { target: { value: string } };
+
+export function CustomerScreen({ token, agent }: { token: string; agent: { name: string; durationMin: number } | null }) {
   const common = useCommonVM();
   const { isPhone } = common;
-  const [state, setState] = useState<State>("loading");
-  const [online, setOnline] = useState(true);
-  const [agentName, setAgentName] = useState<string | null>(null);
-  const [duration, setDuration] = useState(30);
+  const [state, setState] = useState<State>(agent ? "loading" : "dead");
+  const open = agent !== null;
+  const agentName = agent?.name ?? "";
+  const duration = agent?.durationMin ?? 0;
   const [slots, setSlots] = useState<Record<string, string[]>>({});
   const [date, setDate] = useState<Date | null>(null);
   const [time, setTime] = useState("");
   const [taken, setTaken] = useState(false);
   const [busy, setBusy] = useState(false);
   const [facts, setFacts] = useState<[string, string, string][]>([]);
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
+  const [errors, setErrors] = useState<{ name?: string; phone?: string; email?: string; form?: string }>({});
 
   const loadSlots = useCallback(async () => {
     const result = await api<{ slots: Record<string, string[]> }>("/api/app/public/links/slots", { token });
@@ -132,56 +141,55 @@ export function CustomerScreen({ token }: { token: string }) {
   const load = useCallback(async () => {
     setState("loading");
     try {
-      const view = await api<{ state: string; online?: boolean; agentName?: string | null; durationMin?: number; start?: string; end?: string }>("/api/app/public/links/view", { token });
-      if (view.state === "booked") {
-        setAgentName(view.agentName ?? null);
-        setFacts([
-          ["סוכן/ת", view.agentName ?? "", "rtl"],
-          ["תאריך", `${fmtDow(view.start!)} ● ${fmtDate(view.start!)}`, "rtl"],
-          ["שעה", fmtRange(view.start!, view.end!), "ltr"],
-        ]);
-        setState("booked");
-        return;
-      }
-      if (view.state !== "open") {
-        setState("dead");
-        return;
-      }
-      setOnline(!!view.online);
-      setAgentName(view.agentName ?? null);
-      setDuration(view.durationMin ?? 30);
       const count = await loadSlots();
       setState(count ? "picker" : "empty");
     } catch (failure) {
       setState(failure instanceof ApiFailure && failure.code === "dead_link" ? "dead" : "error");
     }
-  }, [token, loadSlots]);
+  }, [loadSlots]);
 
   useEffect(() => {
-     
-    void load();
-  }, [load]);
+    if (open) void load();
+  }, [open, load]);
+
+  function check() {
+    const next: typeof errors = {};
+    if (!NAME.test(name.trim())) next.name = "יש להזין שם מלא";
+    if (!/^\+?\d{9,15}$/.test(phone.replace(/[\s()-]/g, ""))) next.phone = "יש להזין מספר טלפון תקין";
+    if (!EMAIL.test(email.trim())) next.email = "יש להזין כתובת מייל תקינה";
+    setErrors(next);
+    return Object.keys(next).length === 0;
+  }
 
   async function confirm() {
-    if (!date || !time) return;
+    if (!date || !time || !check()) return;
     setBusy(true);
     setTaken(false);
     try {
-      const result = await api<{ agentName: string; start: string; end: string; online: boolean }>("/api/app/public/links/book", { token, date: isoDate(date), time });
+      const result = await api<{ agentName: string; start: string; end: string }>("/api/app/public/links/book", {
+        token,
+        date: isoDate(date),
+        time,
+        name: name.trim(),
+        phone: phone.trim(),
+        email: email.trim(),
+      });
       setFacts([
         ["סוכן/ת", result.agentName, "rtl"],
         ["תאריך", `${fmtDow(result.start)} ● ${fmtDate(result.start)}`, "rtl"],
         ["שעה", fmtRange(result.start, result.end), "ltr"],
-        ["סוג פגישה", result.online ? "פגישה אונליין" : "פגישה פרונטלית", "rtl"],
+        ["סוג פגישה", "פגישה אונליין", "rtl"],
       ]);
       setState("done");
     } catch (failure) {
       if (failure instanceof ApiFailure && failure.code === "slot_taken") {
         setTaken(true);
         const count = await loadSlots();
-        if (!count) setState("empty");
+        setState(count ? "picker" : "empty");
       } else if (failure instanceof ApiFailure && failure.code === "dead_link") {
         setState("dead");
+      } else if (failure instanceof ApiFailure && (failure.status === 400 || failure.status === 429)) {
+        setErrors({ form: failure.status === 429 ? failure.message : "יש לבדוק את הפרטים ולנסות שוב" });
       } else {
         setState("error");
       }
@@ -191,9 +199,14 @@ export function CustomerScreen({ token }: { token: string }) {
   }
 
   const picker = state === "picker";
-  const done = state === "done" || state === "booked";
+  const details = state === "details";
   const times = date ? (slots[isoDate(date)] ?? []) : [];
   const dayShort = date ? formatDate(date).slice(0, 5) : "";
+  const slotText = time ? `${dayShort} בשעה ${time}` : "";
+  const field = (setter: (value: string) => void, key: "name" | "phone" | "email") => (event: Change) => {
+    setter(event.target.value);
+    setErrors((all) => ({ ...all, [key]: undefined, form: undefined }));
+  };
 
   return (
     <CustomerView
@@ -204,20 +217,14 @@ export function CustomerScreen({ token }: { token: string }) {
         custLogoH: isPhone ? "48px" : "60px",
         custPad: isPhone ? "md" : "lg",
         custLoading: state === "loading",
-        custShowAgent: picker || state === "empty",
-        custHeadIcon: agentName ? "user" : "users",
-        custHeadEyebrow: agentName ? "פגישה עם הסוכן/ת" : "פגישה עם סוכן/ת של",
-        custHeadTitle: agentName ?? "הייטק סוכנות לביטוח",
-        custKindBadge: online ? (
+        custShowAgent: picker || details || state === "empty",
+        custHeadTitle: agentName,
+        custKindBadge: (
           <Badge tone="brand">
             <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
               <Glyph paths={GLYPH.VIDEO} size={14} />
               פגישה אונליין
             </span>
-          </Badge>
-        ) : (
-          <Badge tone="purple" icon="map-pin">
-            פגישה פרונטלית
           </Badge>
         ),
         durationLabel: `${duration} דקות`,
@@ -242,23 +249,37 @@ export function CustomerScreen({ token }: { token: string }) {
         pickCustSlot: setTime,
         custCols: isPhone ? 3 : 4,
         custNoSlot: !time,
+        custNext: () => {
+          setTaken(false);
+          setState("details");
+        },
+        custNextCta: time ? `המשך עם ${slotText}` : "בחר/י שעה",
+        custDetails: details,
+        custChosen: date && time ? `${DOWS[date.getDay()]} ● ${formatDate(date)} ● ${time}–${addMinutes(time, duration)}` : "",
+        custBackToPicker: () => setState("picker"),
+        custName: name,
+        onCustName: field(setName, "name"),
+        custNameErr: errors.name,
+        custPhone: phone,
+        onCustPhone: field(setPhone, "phone"),
+        custPhoneErr: errors.phone,
+        custEmail: email,
+        onCustEmail: field(setEmail, "email"),
+        custEmailErr: errors.email,
+        custFormErr: errors.form,
         custBusy: busy,
-        custCta: time ? `קביעת פגישה ל-${dayShort} בשעה ${time}` : "בחר/י שעה",
-        custEndHint: time ? addMinutes(time, duration) : "",
+        custCta: `קביעת פגישה ל-${slotText}`,
         custConfirm: confirm,
         custEmpty: state === "empty",
-        custDone: done,
-        custDoneBg: state === "booked" ? "var(--color-primary-soft)" : "var(--green-100)",
-        custDoneFg: state === "booked" ? "var(--color-primary)" : "var(--green-800)",
-        custDoneIcon: state === "booked" ? "calendar" : "check",
-        custDoneTitle: state === "booked" ? "כבר נקבעה פגישה" : "הפגישה נקבעה",
-        custDoneNote: state === "booked" ? "לשינוי או ביטול יש לפנות לסוכן או למוקד." : "ההזמנה נשלחה אליך במייל.",
-        custNoteIcon: state === "booked" ? "info" : "mail",
+        custDone: state === "done",
         custFacts: facts.map(([label, value, dir], index) => ({ label, value, dir, rowStyle: factRow(index === facts.length - 1) })),
         custDead: state === "dead",
         custError: state === "error",
         custRetry: load,
-        custPhoneBar: isPhone && picker,
+        custPhoneBar: isPhone && (picker || details),
+        custBarCta: details ? `קביעת פגישה ל-${slotText}` : time ? `המשך עם ${slotText}` : "בחר/י שעה",
+        custBarAction: details ? confirm : () => setState("details"),
+        custBarDisabled: !details && !time,
       }}
     />
   );

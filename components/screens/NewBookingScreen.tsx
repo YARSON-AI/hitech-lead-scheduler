@@ -372,7 +372,6 @@ export function NewBookingScreen({ specializations }: { specializations: Option[
     noSlot: !picker.time,
     confirmLabel: picker.confirmLabel,
     newConfirm: () => book(picker.dateKey, picker.time, false),
-    newToLink: () => router.push(`/admin/links/new?lead=${encodeURIComponent(leadNum.trim())}`),
     newSummary,
     newRestart: restart,
   };

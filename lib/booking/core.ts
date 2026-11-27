@@ -21,24 +21,24 @@ export const handoffFailed = () => new ApiError(502, "handoff_failed", HANDOFF_F
 
 export type EventActor =
   | { kind: "user"; actor: Actor }
-  | { kind: "customer_link"; linkId: string; creatorId: string | null; creatorName: string | null }
+  | { kind: "customer_link" }
   | { kind: "system" };
 
 export async function recordEvent(
   actor: EventActor,
   bookingId: string | null,
   action: string,
-  change: { before?: unknown; after?: unknown; linkId?: string } = {},
+  change: { before?: unknown; after?: unknown } = {},
 ): Promise<void> {
   const row =
     actor.kind === "user"
       ? { actor_user: actor.actor.id, actor_name: actor.actor.name, actor_role: actor.actor.role }
       : actor.kind === "customer_link"
-        ? { actor_user: null, actor_name: null, actor_role: "customer_link", link_id: actor.linkId }
+        ? { actor_user: null, actor_name: null, actor_role: "customer_link" }
         : { actor_user: null, actor_name: null, actor_role: "system" };
   const { error } = await adminClient()
     .from("booking_events")
-    .insert({ booking_id: bookingId, action, before: change.before ?? null, after: change.after ?? null, link_id: change.linkId, ...row });
+    .insert({ booking_id: bookingId, action, before: change.before ?? null, after: change.after ?? null, ...row });
   if (error) throw error;
 }
 
@@ -55,7 +55,7 @@ export async function toPayload(row: BookingRow): Promise<BookingPayload> {
     agentName: row.agent_name,
     start: row.start_at,
     end: row.end_at,
-    leadNumber: row.lead_number,
+    leadNumber: row.lead_number ?? undefined,
     leadId: row.lead_id ?? undefined,
     customerId: row.customer_id ?? undefined,
     interestName: row.interest_name ?? undefined,
@@ -249,15 +249,17 @@ export async function slotsForAssignment(assignment: Assignment): Promise<Record
   return slotsForPool(assignment.candidates, assignment.query);
 }
 
+export type DirectCustomer = Pick<ValidatedLead, "fullName" | "email" | "phone">;
+
 export interface CreateInput {
   assignment: Assignment;
-  lead: ValidatedLead;
+  lead?: ValidatedLead;
+  customer: DirectCustomer;
   start: Date;
   forced: boolean;
   address?: string;
   notes?: string;
-  source: "staff" | "link";
-  linkId?: string;
+  source: "staff" | "agent_link";
   actor: EventActor;
   bookedBy: string | null;
   bookedByName: string | null;
@@ -273,7 +275,7 @@ async function insertBooking(row: Record<string, unknown>): Promise<BookingRow |
 }
 
 export async function createBooking(input: CreateInput): Promise<BookingRow> {
-  const { assignment, lead, start, forced } = input;
+  const { assignment, lead, customer, start, forced } = input;
   const db = adminClient();
   const settings = await loadSettings(assignment.query.profile);
   const end = new Date(start.getTime() + settings.durationMin * 60000);
@@ -308,13 +310,13 @@ export async function createBooking(input: CreateInput): Promise<BookingRow> {
     end_at: end.toISOString(),
     status: "confirmed",
     profile: assignment.query.profile,
-    lead_number: lead.number,
-    lead_id: lead.id,
-    customer_id: lead.customerId,
-    interest_name: lead.interestName,
-    customer_name: lead.fullName,
-    customer_email: lead.email,
-    customer_phone: lead.phone,
+    lead_number: lead?.number ?? null,
+    lead_id: lead?.id ?? null,
+    customer_id: lead?.customerId ?? null,
+    interest_name: lead?.interestName ?? null,
+    customer_name: customer.fullName,
+    customer_email: customer.email,
+    customer_phone: customer.phone,
     additional_lead_number: spouse?.number,
     additional_customer_name: spouse?.fullName,
     additional_customer_email: spouse?.email,
@@ -324,7 +326,6 @@ export async function createBooking(input: CreateInput): Promise<BookingRow> {
     spouse_booking_id: assignment.partner?.id,
     forced,
     source: input.source,
-    link_id: input.linkId,
     assignment_mode: assignment.mode,
     booked_by: input.bookedBy,
     booked_by_name: input.bookedByName,
@@ -351,27 +352,25 @@ export async function createBooking(input: CreateInput): Promise<BookingRow> {
     traceStep("taken meanwhile", { agent: agent.name });
   }
   if (!row || !chosen) throw slotTaken();
-  traceIds({ bookingId: row.id, linkId: input.linkId });
+  traceIds({ bookingId: row.id });
   traceStep("chosen", { agent: chosen.name, ...(row.assignment_reason as Record<string, unknown>) });
 
   await recordEvent(input.actor, row.id, "created", {
     after: { agent: row.agent_name, start: row.start_at, mode: assignment.mode, source: input.source },
-    linkId: input.linkId,
   });
   if (forced) await recordEvent(input.actor, row.id, "forced", { after: { start: row.start_at } });
 
   try {
-    const created = await n8n().bookingCreated({
-      ...(await toPayload(row)),
-      agentPhone: chosen.phone,
-      notes: row.notes ?? undefined,
-      bookedByName: input.bookedByName ?? undefined,
-    });
+    const payload = { ...(await toPayload(row)), agentPhone: chosen.phone };
+    const created =
+      input.source === "agent_link"
+        ? await n8n().directBookingCreated(payload)
+        : await n8n().bookingCreated({ ...payload, notes: row.notes ?? undefined, bookedByName: input.bookedByName ?? undefined });
     const { data: updated, error } = await db
       .from("bookings")
       .update({
         outlook_event_id: created.outlookEventId,
-        surense_meeting_id: created.surenseMeetingId,
+        surense_meeting_id: "surenseMeetingId" in created ? created.surenseMeetingId : null,
         teams_join_url: created.teamsJoinUrl ?? null,
         updated_at: new Date().toISOString(),
       })
@@ -390,7 +389,7 @@ export async function createBooking(input: CreateInput): Promise<BookingRow> {
     await raiseAlert("no_teams_link", { agentEmail: row.agent_email, agentName: row.agent_name, bookingId: row.id });
   }
 
-  if (assignment.partner) {
+  if (assignment.partner && lead) {
     await db
       .from("bookings")
       .update({
@@ -404,7 +403,7 @@ export async function createBooking(input: CreateInput): Promise<BookingRow> {
       .eq("id", assignment.partner.id);
   }
 
-  if (assignment.mode === "manual") {
+  if (assignment.mode === "manual" && input.source === "staff") {
     try {
       await airtable().logManualAssignment({ bookedBy: input.bookedByName ?? "customer", agentName: row.agent_name });
     } catch {

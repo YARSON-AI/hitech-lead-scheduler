@@ -105,6 +105,7 @@ export const stubN8n: N8n = {
       .from("bookings")
       .select("agent_email, start_at")
       .eq("status", "confirmed")
+      .neq("source", "agent_link")
       .in("agent_email", agentEmails)
       .gte("start_at", fromWall(from, "00:00").toISOString())
       .lte("start_at", fromWall(addDays(to, 1), "00:00").toISOString());
@@ -145,6 +146,19 @@ export const stubN8n: N8n = {
 
   async customerEmailChanged(payload) {
     send("booking.email_changed", payload);
+  },
+
+  async directBookingCreated(payload) {
+    send("direct.created", payload);
+    return { outlookEventId: `stub-event-${crypto.randomUUID()}`, teamsJoinUrl: teamsLink(payload) };
+  },
+
+  async directBookingRescheduled(payload) {
+    send("direct.rescheduled", payload);
+  },
+
+  async directBookingCancelled(payload) {
+    send("direct.cancelled", payload);
   },
 
   async agentEmailChanged(payload) {

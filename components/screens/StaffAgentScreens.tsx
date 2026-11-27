@@ -13,6 +13,7 @@ import type { CalendarBlock, CalendarDay } from "@/lib/booking/calendar-view";
 import { api, ApiFailure } from "@/lib/client/api";
 import { dotted, isoDate, localDate } from "@/lib/client/format";
 import { useCommonVM } from "@/lib/client/hooks";
+import { AgentLinkManage } from "./AgentLinkParts";
 import { overrideRows, useHoursEditor, useOverrideEditor, type HolidayRow, type HourRow, type OverrideRow } from "./scheduleEditors";
 
 export interface AgentRow {
@@ -136,12 +137,14 @@ export function AgentSettingsScreen({
   overrides,
   holidays,
   futureCount,
+  linkUrl,
 }: {
   agent: AgentRow;
   hours: HourRow[];
   overrides: OverrideRow[];
   holidays: HolidayRow[];
   futureCount: number;
+  linkUrl: string;
 }) {
   const router = useRouter();
   const common = useCommonVM();
@@ -197,6 +200,7 @@ export function AgentSettingsScreen({
     newEmail,
     onNewEmail: (event: { target: { value: string } }) => setNewEmail(event.target.value),
     futureCount,
+    linkCard: <AgentLinkManage url={linkUrl} agentEmail={agent.email} agentName={agent.name} />,
     emailFooter: (
       <div style={{ display: "flex", gap: 12 }}>
         <Button size="md" iconStart="check" loading={busy} disabled={!newEmail.trim()} onClick={changeEmail}>

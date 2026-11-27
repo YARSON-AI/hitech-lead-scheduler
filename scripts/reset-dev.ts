@@ -8,7 +8,7 @@ async function main() {
   await withDb(async (db) => {
     for (const table of AUDIT) await db.query(`alter table public.${table} disable trigger user`);
     await db.query(
-      `truncate public.settings_history, public.booking_events, public.account_events, public.booking_links,
+      `truncate public.settings_history, public.booking_events, public.account_events, public.agent_links,
         public.alerts, public.calendar_connections, public.date_overrides, public.working_hours, private.rate_limits,
         public.bookings cascade`,
     );
@@ -17,7 +17,6 @@ async function main() {
       `update public.settings set duration_min = 30, buffer_before_min = 15, buffer_after_min = 15,
         notice_min = 240, window_days = 21, interval_min = 30`,
     );
-    await db.query(`update public.agency_settings set booking_link_validity_days = 7`);
     await db.query(`delete from public.holidays where source = 'manager'`);
     await db.query(`update public.holidays set manager_edited = false where manager_edited`);
     await db.query(`delete from auth.users where email like $1`, [`%@${FIXTURE_DOMAIN}`]);

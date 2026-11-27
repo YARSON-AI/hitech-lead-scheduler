@@ -6,7 +6,7 @@ export interface BookingRow {
   end_at: string;
   status: "confirmed" | "cancelled" | "failed";
   profile: "regular" | "spouse";
-  lead_number: string;
+  lead_number: string | null;
   lead_id: string | null;
   customer_id: string | null;
   interest_name: string | null;
@@ -21,8 +21,7 @@ export interface BookingRow {
   notes: string | null;
   spouse_booking_id: string | null;
   forced: boolean;
-  source: "staff" | "link";
-  link_id: string | null;
+  source: "staff" | "agent_link";
   assignment_mode: "auto" | "manual" | "spouse";
   assignment_reason: Record<string, unknown> | null;
   booked_by: string | null;

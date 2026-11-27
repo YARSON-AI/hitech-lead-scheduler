@@ -73,7 +73,6 @@ const SOURCE_GLYPH = {
 } as const;
 
 const TRASH = '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><path d="M10 11v6"/><path d="M14 11v6"/>';
-const LINK = '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>';
 
 interface Entry {
   id: string;
@@ -117,7 +116,6 @@ function entries(rows: HolidayRecord[]): Entry[] {
 
 export function SettingsScreen({
   profiles,
-  linkDays,
   holidays,
   history,
   year,
@@ -125,7 +123,6 @@ export function SettingsScreen({
   lastYear,
 }: {
   profiles: Profile[];
-  linkDays: number;
   holidays: HolidayRecord[];
   history: HistoryRecord[];
   year: number;
@@ -140,7 +137,6 @@ export function SettingsScreen({
   const regular = profiles.find((row) => row.profile === "regular")!;
   const spouse = profiles.find((row) => row.profile === "spouse")!;
   const [forms, setForms] = useState<Record<string, Record<string, string>>>({ regular: initial(regular), spouse: initial(spouse) });
-  const [link, setLink] = useState(String(linkDays));
 
   const [dialog, setDialog] = useState<"add" | "edit" | null>(null);
   const [editing, setEditing] = useState<Entry | null>(null);
@@ -304,11 +300,6 @@ export function SettingsScreen({
       },
       reset: () => setForms((all) => ({ ...all, [row.profile]: initial(row) })),
     })),
-    linkGlyph: <Glyph paths={LINK} size={20} />,
-    linkDays: link,
-    onLinkDays: (event: Change) => setLink(event.target.value),
-    saveLink: () => run("/api/app/settings/link-validity", { days: Number(link) }, ["השינויים נשמרו", "ההגדרות עודכנו."]),
-    resetLink: () => setLink(String(linkDays)),
     holPad: common.isPhone ? "md" : "lg",
     holYear: year,
     holPrevOff: year <= firstYear,

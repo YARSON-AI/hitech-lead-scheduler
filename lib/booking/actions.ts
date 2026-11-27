@@ -22,6 +22,10 @@ export async function bookingFor(actor: Actor, id: string): Promise<BookingRow> 
   return data as BookingRow;
 }
 
+function refuseAgentLink(row: BookingRow): void {
+  if (row.source === "agent_link") throw new ApiError(409, "agent_link_booking", "בפגישה שנקבעה דרך קישור הסוכן אפשר רק לשנות מועד או לבטל");
+}
+
 async function partnerOf(row: BookingRow): Promise<BookingRow | null> {
   if (!row.spouse_booking_id) return null;
   const { data } = await adminClient().from("bookings").select("*").eq("id", row.spouse_booking_id).eq("status", "confirmed").maybeSingle();
@@ -33,7 +37,7 @@ const blockIds = (row: BookingRow | null) => (row ? [row.id, row.outlook_event_i
 function rescheduleQuery(row: BookingRow, partner: BookingRow | null): SlotQuery {
   return {
     profile: row.profile,
-    ignoreQuota: row.profile === "spouse",
+    ignoreQuota: row.profile === "spouse" || row.source === "agent_link",
     ignoredBlockIds: blockIds(row),
     unpaddedBlockIds: blockIds(partner),
     quotaCreditDate: toWall(new Date(row.start_at)).date,
@@ -91,7 +95,9 @@ export async function reschedule(actor: Actor, id: string, startIso: string, for
   let updated = await updateRow(id, { start_at: start.toISOString(), end_at: end.toISOString(), forced: forced || row.forced });
   let replacedMeetingId: string | undefined;
   try {
-    replacedMeetingId = (await n8n().bookingRescheduled({ ...(await toPayload(updated)), previousStart: row.start_at })).surenseMeetingId;
+    const payload = { ...(await toPayload(updated)), previousStart: row.start_at };
+    if (row.source === "agent_link") await n8n().directBookingRescheduled(payload);
+    else replacedMeetingId = (await n8n().bookingRescheduled(payload)).surenseMeetingId;
   } catch {
     await updateRow(id, { start_at: before.start, end_at: before.end, forced: before.forced });
     throw handoffFailed();
@@ -103,6 +109,7 @@ export async function reschedule(actor: Actor, id: string, startIso: string, for
 }
 
 export async function cancel(actor: Actor, id: string, cancelledBy: CancelledBy, reason?: string): Promise<BookingRow> {
+  if (actor.role === "agent" && cancelledBy === "coordinator") throw forbidden();
   const row = await bookingFor(actor, id);
   if (row.status !== "confirmed") throw new ApiError(409, "not_active", "הפגישה כבר בוטלה");
   const updated = await updateRow(id, {
@@ -114,7 +121,8 @@ export async function cancel(actor: Actor, id: string, cancelledBy: CancelledBy,
     cancelled_at: stamp(),
   });
   try {
-    await n8n().bookingCancelled({ ...(await toPayload(updated)), cancelledBy, tag: CANCEL_TAGS[cancelledBy], reason });
+    if (row.source === "agent_link") await n8n().directBookingCancelled(await toPayload(updated));
+    else await n8n().bookingCancelled({ ...(await toPayload(updated)), cancelledBy, cancelledByName: actor.name, tag: CANCEL_TAGS[cancelledBy], reason });
   } catch {
     await updateRow(id, { status: "confirmed", cancelled_by: null, cancelled_by_user: null, cancelled_by_name: null, cancel_reason: null, cancelled_at: null });
     throw handoffFailed();
@@ -125,6 +133,7 @@ export async function cancel(actor: Actor, id: string, cancelledBy: CancelledBy,
 
 export async function changeCustomerEmail(actor: Actor, id: string, which: "primary" | "additional", email: string): Promise<BookingRow> {
   const row = await bookingFor(actor, id);
+  refuseAgentLink(row);
   if (row.status !== "confirmed" || new Date(row.end_at).getTime() < Date.now()) {
     throw new ApiError(409, "not_upcoming", "אפשר לשנות מייל רק בפגישה עתידית");
   }
@@ -144,6 +153,7 @@ export async function changeCustomerEmail(actor: Actor, id: string, which: "prim
 
 export async function transferSlots(actor: Actor, id: string, agentId: string): Promise<{ slots: Record<string, string[]>; current: { date: string; time: string }; currentFree: boolean }> {
   const row = await bookingFor(actor, id);
+  refuseAgentLink(row);
   if (row.status !== "confirmed") throw new ApiError(409, "not_active", "הפגישה בוטלה");
   const agent = await agentById(agentId);
   if (!agent) throw notFound();
@@ -201,6 +211,7 @@ async function moveOne(actor: Actor, row: BookingRow, agent: RosterAgent, start:
 
 export async function transfer(actor: Actor, id: string, agentId: string, startIso: string, forced: boolean): Promise<BookingRow> {
   const row = await bookingFor(actor, id);
+  refuseAgentLink(row);
   if (row.status !== "confirmed") throw new ApiError(409, "not_active", "הפגישה בוטלה");
   const agent = await agentById(agentId);
   if (!agent) throw notFound();

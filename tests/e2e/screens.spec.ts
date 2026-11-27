@@ -32,7 +32,7 @@ for (const [name, viewport] of [
     test("every coordinator screen opens", async ({ page }) => {
       const id = await anyBookingId();
       await login(page, COORDINATOR);
-      await visit(page, ["/", "/admin", "/admin?range=past", "/admin?range=cancelled", `/admin/bookings/${id}`, `/admin/bookings/${id}/reschedule`, `/admin/bookings/${id}/transfer`, "/admin/alerts", "/admin/links", "/admin/links/new"]);
+      await visit(page, ["/", "/admin", "/admin?range=past", "/admin?range=cancelled", `/admin/bookings/${id}`, `/admin/bookings/${id}/reschedule`, `/admin/bookings/${id}/transfer`, "/admin/alerts", "/admin/links"]);
     });
 
     test("every manager screen opens", async ({ page }) => {
@@ -43,7 +43,7 @@ for (const [name, viewport] of [
     test("every agent screen opens", async ({ page }) => {
       const { data } = await admin().from("bookings").select("id").eq("agent_email", AGENT).eq("status", "confirmed").gte("start_at", new Date().toISOString()).limit(1).maybeSingle();
       await login(page, AGENT);
-      await visit(page, ["/agent", ...(data ? [`/agent/meetings/${data.id}`, `/agent/meetings/${data.id}/reschedule`] : []), "/agent/hours", "/agent/overrides", "/agent/links", "/agent/links/new"]);
+      await visit(page, ["/agent", ...(data ? [`/agent/meetings/${data.id}`, `/agent/meetings/${data.id}/reschedule`] : []), "/agent/hours", "/agent/overrides"]);
     });
   });
 }

@@ -60,6 +60,7 @@ export function AgentSettingsView({ v }: { v: VM }) {
             </Button>
           </div>
         </div>
+        {v.linkCard}
         <Card padding="md">
           <SectionHeader title="הגדרות הסוכן בAirtable" divider={true} />
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: "16px", marginTop: "16px" }}>

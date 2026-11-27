@@ -275,18 +275,16 @@ export function NewBookingView({ v }: { v: VM }) {
                             </div>
                           </div>
                           <div className="hti-slots"><TimeSlots slots={v.newSlots} value={v.newSlot} onChange={v.pickNewSlot} columns={4} /></div>
-                          <div style={{ marginTop: "4px", paddingTop: "14px", borderTop: "1px dashed var(--border-default)", display: "flex", flexDirection: "column", gap: "10px" }}>
-                            <div style={{ font: "var(--type-body-sm)", color: "var(--text-secondary)", textWrap: "pretty" }}>
-                              {v.gridForce ? "מועד שהסוכן/ת אינו פנוי/ה בו?" : "הלקוח/ה מעדיף/ה לבחור מועד בעצמו/ה?"}
-                            </div>
-                            {v.gridForce ? (
+                          {v.gridForce && (
+                            <div style={{ marginTop: "4px", paddingTop: "14px", borderTop: "1px dashed var(--border-default)", display: "flex", flexDirection: "column", gap: "10px" }}>
+                              <div style={{ font: "var(--type-body-sm)", color: "var(--text-secondary)", textWrap: "pretty" }}>
+                                מועד שהסוכן/ת אינו פנוי/ה בו?
+                              </div>
                               <Button variant="secondary" size="md" fullWidth={true} iconStart="alert-triangle" onClick={v.showForcedNew}>
                                 קביעה כפויה
                               </Button>
-                            ) : <Button variant="outline" size="md" fullWidth={true} iconStart="mail" onClick={v.newToLink}>
-                              שליחת קישור ללקוח
-                            </Button>}
-                          </div>
+                            </div>
+                          )}
                         </div>
                       </div>
                       <div style={{ marginTop: "24px", paddingTop: "20px", borderTop: "1px solid var(--border-subtle)" }}>

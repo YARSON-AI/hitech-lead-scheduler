@@ -12,13 +12,11 @@ const HREF: Record<string, string> = {
   meetings: "/agent",
   hours: "/agent/hours",
   overrides: "/agent/overrides",
-  links: "/agent/links",
 };
 
 function current(path: string): string {
   if (path.startsWith("/agent/hours")) return "hours";
   if (path.startsWith("/agent/overrides")) return "overrides";
-  if (path.startsWith("/agent/links")) return "links";
   return "meetings";
 }
 
@@ -30,7 +28,6 @@ export function AgentShell({ firstName, meetingCount, children }: { firstName: s
     { value: "meetings", label: isPhone ? "פגישות" : "הפגישות שלי", icon: "calendar", count: meetingCount },
     { value: "hours", label: isPhone ? "שעות" : "שעות פעילות", icon: "clock" },
     { value: "overrides", label: "החרגות", icon: "list" },
-    { value: "links", label: isPhone ? "קישורים" : "קישורי הזמנה", icon: "mail" },
   ];
   const onChange = (value: string) => router.push(HREF[value]);
   return (

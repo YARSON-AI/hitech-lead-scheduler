@@ -71,44 +71,6 @@ export function SettingsView({ v }: { v: VM }) {
             </Fragment>
           ))}
         </div>
-        <Card padding="lg">
-          <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: "12px", paddingBottom: "14px", borderBottom: "1px solid var(--border-subtle)" }}>
-              <div style={{ width: "40px", height: "40px", flex: "none", borderRadius: "50%", background: "var(--color-primary-soft-2)", color: "var(--teal-800)", display: "flex", alignItems: "center", justifyContent: "center" }}>
-                {" "}{v.linkGlyph}{" "}
-              </div>
-              <div style={{ flex: "1", minWidth: "0" }}>
-                <h2 style={{ font: "var(--type-h2)", color: "var(--text-brand)" }}>
-                  קישורי הזמנה ללקוח
-                </h2>
-                <p style={{ font: "var(--type-caption)", color: "var(--text-tertiary)" }}>
-                  הגדרה לכל הסוכנות, לשני סוגי הפגישות
-                </p>
-              </div>
-            </div>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: "16px", alignItems: "center", justifyContent: "space-between" }}>
-              <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto", gap: "12px", alignItems: "center", flex: "1 1 320px", maxWidth: "560px" }}>
-                <div style={{ minWidth: "0" }}>
-                  <div style={{ font: "var(--type-label)", color: "var(--text-primary)" }}>
-                    תוקף קישור הזמנה (ימים)
-                  </div>
-                  <div style={{ font: "var(--type-caption)", color: "var(--text-tertiary)", textWrap: "pretty" }}>
-                    כמה ימים קישור שנשלח ללקוח/ה נשאר פתוח. חל על קישורים חדשים בלבד.
-                  </div>
-                </div>
-                <input type="text" inputMode="numeric" value={v.linkDays} onChange={v.onLinkDays} aria-label="תוקף קישור הזמנה" dir="ltr" style={{ height: "44px", width: "52px", border: "2px solid var(--border-default)", borderRadius: "var(--radius-control)", padding: "0", fontFamily: "var(--font-body)", fontSize: "var(--text-base)", color: "var(--text-primary)", background: "var(--surface-card)", textAlign: "center" }} />
-              </div>
-              <div style={{ display: "flex", gap: "12px", flexWrap: "wrap" }}>
-                <Button size="md" iconStart="check" onClick={v.saveLink}>
-                  שמירה
-                </Button>
-                <Button variant="ghost" size="md" onClick={v.resetLink}>
-                  איפוס
-                </Button>
-              </div>
-            </div>
-          </div>
-        </Card>
         <Card padding={v.holPad}>
           <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
             <div style={{ display: "flex", alignItems: "center", gap: "12px", paddingBottom: "14px", borderBottom: "1px solid var(--border-subtle)", flexWrap: "wrap" }}>

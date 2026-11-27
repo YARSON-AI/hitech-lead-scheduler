@@ -12,7 +12,7 @@ import { ToastProvider } from "./ToastProvider";
 const NAV = [
   { key: "bookings", href: "/admin", label: "פגישות", icon: "list", managerOnly: false },
   { key: "alerts", href: "/admin/alerts", label: "התראות", icon: "bell", managerOnly: false },
-  { key: "links", href: "/admin/links", label: "קישורי הזמנה", icon: "mail", managerOnly: false },
+  { key: "links", href: "/admin/links", label: "קישורי סוכנים", icon: "mail", managerOnly: false },
   { key: "agents", href: "/admin/agents", label: "סוכנים", icon: "users", managerOnly: true },
   { key: "users", href: "/admin/users", label: "משתמשים", icon: "user-plus", managerOnly: true },
   { key: "settings", href: "/admin/settings", label: "הגדרות פגישה", icon: "settings", managerOnly: true },

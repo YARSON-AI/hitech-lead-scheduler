@@ -91,6 +91,7 @@ test("an agent acts only on their own meetings, without force", async ({ page })
   expect((await postJson(page, `/api/app/bookings/${own.id}/reschedule`, { date: "2031-01-05", time: "10:00", forced: true })).status()).toBe(403);
   expect((await postJson(page, `/api/app/bookings/${own.id}/transfer`, { agentId: "recAgent002", date: "2031-01-05", time: "10:00", forced: false })).status()).toBe(403);
   expect((await postJson(page, `/api/app/bookings/${own.id}/email`, { which: "primary", email: `x@${D}` })).status()).toBe(403);
+  expect((await postJson(page, `/api/app/bookings/${own.id}/cancel`, { cancelledBy: "coordinator", reason: "x" })).status()).toBe(403);
   expect((await postJson(page, `/api/app/bookings/${own.id}/reschedule`, { date: "2031-01-05", time: "10:00", forced: false })).status()).toBe(409);
 });
 

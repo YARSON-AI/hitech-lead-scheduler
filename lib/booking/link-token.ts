@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 
 export const newToken = () => randomBytes(32).toString("base64url");
 export const hashLinkToken = (token: string) => createHash("sha256").update(token).digest("hex");
@@ -15,8 +15,4 @@ export function openToken(sealed: string, keyHex: string): string {
   const decipher = createDecipheriv("aes-256-gcm", Buffer.from(keyHex, "hex"), iv);
   decipher.setAuthTag(tag);
   return Buffer.concat([decipher.update(body), decipher.final()]).toString("utf8");
-}
-
-export function bookedProof(token: string, bookingId: string, keyHex: string): string {
-  return createHmac("sha256", Buffer.from(keyHex, "hex")).update(`${token}|${bookingId}`).digest("base64url");
 }

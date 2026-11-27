@@ -59,16 +59,6 @@ export async function updateProfile(actor: Actor, input: z.infer<typeof profileS
   for (const [key, value] of changed) await logChange(actor, "settings", `${prefix}: ${LABELS[key]}`, current[key], value);
 }
 
-export async function updateLinkValidity(actor: Actor, days: number): Promise<void> {
-  if (!Number.isInteger(days) || days < 1 || days > 60) throw new ApiError(400, "invalid", "תוקף הקישור צריך להיות בין 1 ל-60 ימים");
-  const supabase = await serverClient();
-  const { data: current } = await supabase.from("agency_settings").select("booking_link_validity_days").single();
-  if (current?.booking_link_validity_days === days) return;
-  const { error } = await supabase.from("agency_settings").update({ booking_link_validity_days: days, updated_at: new Date().toISOString(), updated_by: actor.id }).eq("id", true);
-  if (error) throw error;
-  await logChange(actor, "settings", "תוקף קישור הזמנה", current?.booking_link_validity_days, days);
-}
-
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 

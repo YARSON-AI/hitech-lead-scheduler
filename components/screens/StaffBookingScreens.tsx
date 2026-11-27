@@ -37,7 +37,16 @@ const STATUS: Record<string, [string, string, string]> = {
   done: ["neutral", "check", "התקיימה"],
 };
 
-function LeadLink({ lead }: { lead: string }) {
+export const AGENT_LINK_LABEL = "קישור סוכן";
+
+function LeadLink({ lead }: { lead: string | null }) {
+  if (!lead) {
+    return (
+      <Badge tone="brand" size="sm">
+        {AGENT_LINK_LABEL}
+      </Badge>
+    );
+  }
   return (
     <a href={SURENSE_LEAD + lead} target="_blank" rel="noopener" dir="ltr" onClick={(event) => event.stopPropagation()} style={{ fontFamily: "var(--font-body)", fontVariantNumeric: "tabular-nums", fontSize: 14 }}>
       {lead}
@@ -96,7 +105,7 @@ export function BookingsScreen({ rows, counts, agentOptions, range }: BookingsDa
     remote: !row.in_person_address,
     where: row.in_person_address ?? "מרחוק",
     status: statusOf(row),
-    bookedBy: row.booked_by_name ?? (row.source === "link" ? "לקוח/ה בקישור" : "—"),
+    bookedBy: row.booked_by_name ?? (row.source === "staff" ? "—" : "לקוח/ה בקישור"),
     raw: row,
   }));
 
@@ -162,7 +171,7 @@ export function BookingsScreen({ rows, counts, agentOptions, range }: BookingsDa
         ...common,
         rangeTabs: [
           { value: "upcoming", label: "עתידיות", count: counts.upcoming },
-          { value: "past", label: "עברו" },
+          { value: "past", label: "עברו", count: counts.past },
           { value: "cancelled", label: "מבוטלות", count: counts.cancelled },
         ],
         range,
@@ -194,7 +203,7 @@ export function BookingsScreen({ rows, counts, agentOptions, range }: BookingsDa
           statusLabel: STATUS[row.status][2],
           onsite: !row.remote,
           teams: row.remote ? <TeamsLink url={row.raw.teams_join_url} state={teamsState(row.raw)} variant="compact" /> : null,
-          leadUrl: SURENSE_LEAD + row.lead,
+          leadEl: <LeadLink lead={row.lead} />,
         })),
       }}
     />
@@ -219,7 +228,7 @@ function eventDetail(event: BookingEvent): string {
   const when = (iso?: string) => (iso ? `${fmtDate(iso)} ${fmtTime(iso)}` : "");
   switch (event.action) {
     case "created":
-      if (after.source === "link") return `הלקוח/ה בחר/ה מועד דרך קישור, אצל ${after.agent}`;
+      if (after.source === "agent_link") return `הלקוח/ה קבע/ה דרך קישור הסוכן של ${after.agent}`;
       if (after.mode === "manual") return `בחירת סוכן ידנית: ${after.agent ?? ""}`;
       if (after.mode === "spouse") return `פגישה זוגית אצל ${after.agent ?? ""}`;
       return after.agent ? `הקצאה אוטומטית ל${after.agent}` : "";
@@ -262,7 +271,7 @@ export function BookingDetailScreen({ booking, events }: { booking: BookingRow; 
   const facts = [
     ["סוכן/ת", booking.agent_name, "rtl"],
     ["לקוח/ה", booking.customer_name, "rtl"],
-    ["מספר ליד", booking.lead_number, "ltr"],
+    booking.lead_number ? ["מספר ליד", booking.lead_number, "ltr"] : ["מקור", "קישור הסוכן (לא בשורנס)", "rtl"],
     [isPast ? "מייל בעת הקביעה" : "מייל הלקוח/ה", booking.customer_email ?? "—", "ltr"],
     ["טלפון", booking.customer_phone ?? "—", "ltr"],
     ...(joint
@@ -273,7 +282,7 @@ export function BookingDetailScreen({ booking, events }: { booking: BookingRow; 
       : []),
     ["מקום", booking.in_person_address ?? "מרחוק", "rtl"],
     ...(booking.notes ? [["הערה", booking.notes, "rtl"]] : []),
-    ["נקבעה על ידי", `${booking.booked_by_name ?? (booking.source === "link" ? "לקוח/ה בקישור" : "—")} ● ${fmtDate(booking.created_at)}`, "rtl"],
+    ["נקבעה על ידי", `${booking.booked_by_name ?? (booking.source === "staff" ? "—" : "לקוח/ה בקישור")} ● ${fmtDate(booking.created_at)}`, "rtl"],
     ...(booking.status === "cancelled"
       ? [["בוטלה על ידי", `${booking.cancelled_by_name ?? "—"} ● ${CANCEL_LABEL[booking.cancelled_by ?? ""] ?? ""}${booking.cancel_reason ? ` ● ${booking.cancel_reason}` : ""}`, "rtl"]]
       : []),
@@ -303,13 +312,14 @@ export function BookingDetailScreen({ booking, events }: { booking: BookingRow; 
     dTone: STATUS[status][0],
     dIcon: STATUS[status][1],
     dLabel: STATUS[status][2],
-    dAssign: booking.forced ? "קביעה כפויה" : booking.assignment_mode === "manual" ? "בחירה ידנית" : booking.assignment_mode === "spouse" ? "לפי בן/בת הזוג" : "הקצאה אוטומטית",
+    dAssign: booking.source === "agent_link" ? AGENT_LINK_LABEL : booking.forced ? "קביעה כפויה" : booking.assignment_mode === "manual" ? "בחירה ידנית" : booking.assignment_mode === "spouse" ? "לפי בן/בת הזוג" : "הקצאה אוטומטית",
     detailJoint: joint,
     meetingFacts: facts.map(([label, value, dir], index) => ({ label, value, dir, rowStyle: factRow(index === facts.length - 1) })),
     teamsFull: onsite ? null : <TeamsLink url={booking.teams_join_url} state={teamsState(booking)} variant="full" />,
     detailActDesk: active && !common.isPhone,
     detailActPhone: active && common.isPhone,
-    detailNotPast: upcoming,
+    detailNotPast: upcoming && booking.source !== "agent_link",
+    canTransfer: booking.source !== "agent_link",
     goReschedule: () => router.push(`/admin/bookings/${booking.id}/reschedule`),
     goTransfer: () => router.push(`/admin/bookings/${booking.id}/transfer`),
     openCustEmail: () => {

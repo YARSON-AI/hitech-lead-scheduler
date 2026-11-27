@@ -9,9 +9,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const supabase = await serverClient();
   const thisYear = new Date().getFullYear();
   const year = /^\d{4}$/.test(yearParam ?? "") ? Number(yearParam) : thisYear;
-  const [{ data: profiles }, { data: agency }, { data: holidays }, { data: history }, { data: last }] = await Promise.all([
+  const [{ data: profiles }, { data: holidays }, { data: history }, { data: last }] = await Promise.all([
     supabase.from("settings").select("*"),
-    supabase.from("agency_settings").select("booking_link_validity_days").single(),
     supabase.from("holidays").select("*").gte("date", `${year}-01-01`).lte("date", `${year}-12-31`).order("date"),
     supabase.from("settings_history").select("*").order("changed_at", { ascending: false }).limit(30),
     supabase.from("holidays").select("date").order("date", { ascending: false }).limit(1).maybeSingle(),
@@ -19,7 +18,6 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   return (
     <SettingsScreen
       profiles={profiles ?? []}
-      linkDays={agency?.booking_link_validity_days ?? 7}
       holidays={holidays ?? []}
       history={history ?? []}
       year={year}

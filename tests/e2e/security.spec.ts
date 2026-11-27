@@ -18,14 +18,13 @@ const MANAGER_POST: [string, object][] = [
   ["/api/app/users/reinvite", { userId: SAMPLE }],
   ["/api/app/users/deactivate", { userId: SAMPLE }],
   ["/api/app/settings/profile", { profile: "regular", duration_min: 30, buffer_before_min: 15, buffer_after_min: 15, notice_min: 240, window_days: 21, interval_min: 30 }],
-  ["/api/app/settings/link-validity", { days: 7 }],
+  ["/api/app/agent-links/renew", { agentEmail: `x@${D}` }],
   ["/api/app/settings/holidays", { action: "delete", id: "x" }],
   ["/api/app/agents/recAgent001/email", { email: `x@${D}` }],
 ];
 const ANY_POST: [string, object][] = [
   [`/api/app/bookings/${SAMPLE}/slots`, {}],
   [`/api/app/bookings/${SAMPLE}/cancel`, { cancelledBy: "agent", reason: "x" }],
-  ["/api/app/links", { leadNumber: "10001", mode: "auto" }],
   ["/api/app/schedule/hours", { days: [] }],
 ];
 

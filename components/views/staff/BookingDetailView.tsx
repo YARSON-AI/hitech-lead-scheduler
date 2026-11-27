@@ -111,11 +111,13 @@ export function BookingDetailView({ v }: { v: VM }) {
                           שינוי מועד
                         </Button>
                       </div>
-                      <div style={{ flex: "1 1 220px", minWidth: "0", display: "flex" }}>
-                        <Button variant="secondary" size="lg" fullWidth={true} iconStart="users" onClick={v.goTransfer}>
-                          העברה לסוכן/ת
-                        </Button>
-                      </div>
+                      {v.canTransfer && (
+                        <div style={{ flex: "1 1 220px", minWidth: "0", display: "flex" }}>
+                          <Button variant="secondary" size="lg" fullWidth={true} iconStart="users" onClick={v.goTransfer}>
+                            העברה לסוכן/ת
+                          </Button>
+                        </div>
+                      )}
                       {v.detailNotPast && (
                         <>
                           <div style={{ flex: "1 1 220px", minWidth: "0", display: "flex" }}>
@@ -139,9 +141,11 @@ export function BookingDetailView({ v }: { v: VM }) {
                       <Button size="lg" fullWidth={true} iconStart="calendar" onClick={v.goReschedule}>
                         שינוי מועד
                       </Button>
-                      <Button variant="secondary" size="lg" fullWidth={true} iconStart="users" onClick={v.goTransfer}>
-                        העברה לסוכן/ת
-                      </Button>
+                      {v.canTransfer && (
+                        <Button variant="secondary" size="lg" fullWidth={true} iconStart="users" onClick={v.goTransfer}>
+                          העברה לסוכן/ת
+                        </Button>
+                      )}
                       {v.detailNotPast && (
                         <>
                           <Button variant="outline" size="lg" fullWidth={true} iconStart="mail" onClick={v.openCustEmail}>

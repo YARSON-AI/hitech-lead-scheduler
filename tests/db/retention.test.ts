@@ -21,7 +21,6 @@ const booking = (daysAgo: number, name: string) => {
 describe("retention job", () => {
   afterAll(async () => {
     await admin().from("bookings").delete().eq("agent_email", agent);
-    await admin().from("booking_links").delete().eq("lead_number", "retention");
   });
 
   it("anonymises a 12-month-old booking and leaves newer ones", async () => {
@@ -42,26 +41,6 @@ describe("retention job", () => {
     expect(rows!.find((row) => row.id === newer.id)!.customer_email).toBe("customer@example.test");
     const { data: events } = await db.from("booking_events").select("after").eq("booking_id", old.id);
     expect(events![0].after).toBeNull();
-  });
-
-  it("purges lead data from old links only", async () => {
-    const db = admin();
-    const make = (days: number, status: string) => ({
-      token_hash: `retention-${days}-${Math.random()}`,
-      lead_number: "retention",
-      lead_data: { fullName: "x" },
-      mode: "auto",
-      created_by: "00000000-0000-0000-0000-000000000000",
-      created_by_name: "x",
-      expires_at: new Date(Date.now() - days * 86400000).toISOString(),
-      status,
-    });
-    await db.from("booking_links").delete().eq("lead_number", "retention");
-    const { data: created } = await db.from("booking_links").insert([make(40, "revoked"), make(5, "revoked")]).select("id, expires_at");
-    await db.rpc("run_retention");
-    const { data: rows } = await db.from("booking_links").select("expires_at, lead_data").in("id", created!.map((row) => row.id)).order("expires_at");
-    expect(rows![0].lead_data).toBeNull();
-    expect(rows![1].lead_data).not.toBeNull();
   });
 
   it("is not callable by signed-in roles, and audit tables still refuse changes", async () => {

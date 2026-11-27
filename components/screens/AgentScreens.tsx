@@ -14,10 +14,11 @@ import { TeamsLink, teamsState } from "@/components/views/TeamsLink";
 import { useToast } from "@/components/shell/ToastProvider";
 import type { BookingRow } from "@/lib/booking/types";
 import { api, ApiFailure } from "@/lib/client/api";
-import { CANCEL_BY_OPTIONS, whenText } from "@/lib/client/bookingView";
+import { AGENT_CANCEL_BY_OPTIONS, whenText } from "@/lib/client/bookingView";
 import { addMinutes, dotted, fmtDate, fmtDow, fmtRange, fmtTime } from "@/lib/client/format";
 import { useCommonVM } from "@/lib/client/hooks";
 import { useSlotPicker } from "@/lib/client/useSlotPicker";
+import { AgentLinkCard } from "./AgentLinkParts";
 import { factRow } from "./NewBookingScreen";
 import { overrideRows, useHoursEditor, useOverrideEditor, type HolidayRow, type HourRow, type OverrideRow } from "./scheduleEditors";
 
@@ -30,7 +31,7 @@ const hasEnded = (row: BookingRow) => new Date(row.end_at).getTime() < Date.now(
 
 type MeetingsTab = "upcoming" | "past" | "cancelled";
 
-export function AgentMeetingsScreen({ meetings, past, cancelled, initialTab }: { meetings: BookingRow[]; past: BookingRow[]; cancelled: BookingRow[]; initialTab: MeetingsTab }) {
+export function AgentMeetingsScreen({ meetings, past, pastCount, cancelled, initialTab, linkUrl }: { meetings: BookingRow[]; past: BookingRow[]; pastCount: number; cancelled: BookingRow[]; initialTab: MeetingsTab; linkUrl: string | null }) {
   const router = useRouter();
   const [tab, setTab] = useState(initialTab);
   const showCancelled = tab === "cancelled";
@@ -54,7 +55,7 @@ export function AgentMeetingsScreen({ meetings, past, cancelled, initialTab }: {
       kindBg: onsite ? "var(--purple-50)" : "var(--teal-50)",
       onsite,
       address: row.in_person_address,
-      topic: row.interest_name,
+      topic: row.source === "agent_link" ? "נקבעה דרך הקישור שלך" : row.interest_name,
       join,
       hasJoin: !!join,
       cx: showCancelled,
@@ -74,7 +75,7 @@ export function AgentMeetingsScreen({ meetings, past, cancelled, initialTab }: {
           rowCardProps: { style: { cursor: "pointer", overflow: "hidden" } },
           agMtTabs: [
             { value: "upcoming", label: "עתידיות", count: meetings.length },
-            { value: "past", label: "עברו" },
+            { value: "past", label: "עברו", count: pastCount },
             { value: "cancelled", label: "מבוטלות", count: cancelled.length },
           ],
           agMtTab: tab,
@@ -83,6 +84,7 @@ export function AgentMeetingsScreen({ meetings, past, cancelled, initialTab }: {
             router.replace(value === "upcoming" ? "/agent" : `/agent?tab=${value}`, { scroll: false });
           },
           agCxEmpty: showCancelled && cancelled.length === 0,
+          agLinkCard: linkUrl ? <AgentLinkCard url={linkUrl} /> : null,
         }}
       />
       {tab === "upcoming" && meetings.length === 0 && (
@@ -138,10 +140,10 @@ export function AgentMeetingDetailScreen({ booking }: { booking: BookingRow }) {
     ftLabel: !active ? "בוטלה" : ended ? "התקיימה" : "מתוכננת",
     summaryBox: { textAlign: "start", padding: "4px 20px" },
     dCustomer: booking.customer_name,
-    dLead: booking.lead_number,
+    dLead: booking.lead_number ?? "—",
     dPhone: booking.customer_phone ?? "—",
     dKind: onsite ? `פגישה פרונטלית ● ${booking.in_person_address}` : "פגישה מרחוק",
-    dTopic: booking.interest_name ?? "—",
+    dTopic: booking.source === "agent_link" ? "נקבעה דרך הקישור שלך" : (booking.interest_name ?? "—"),
     dNote: booking.notes,
     teamsFull: onsite ? null : <TeamsLink url={booking.teams_join_url} state={teamsState(booking)} variant="full" />,
     agDCx: !active,
@@ -151,7 +153,7 @@ export function AgentMeetingDetailScreen({ booking }: { booking: BookingRow }) {
     agCancelOpen: open,
     closeAgCancel: () => setOpen(false),
     cancelDesc: `${whenText(booking)} ● ${booking.customer_name}`,
-    cancelByOptions: CANCEL_BY_OPTIONS,
+    cancelByOptions: AGENT_CANCEL_BY_OPTIONS,
     agCancelBy: by,
     onAgCancelBy: setBy,
     agCancelReason: reason,
