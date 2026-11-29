@@ -139,6 +139,63 @@ test("an agent's hours and overrides change the slots they offer", async ({ page
   expect(removed.status()).toBe(200);
 });
 
+test("split working hours leave the gap between the ranges closed", async ({ page }) => {
+  const { data: saved } = await admin().from("working_hours").select("*").eq("agent_email", AGENT);
+  const days = [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({ weekday, enabled: true, ranges: [{ start: "14:00", end: "16:00" }, { start: "09:00", end: "11:00" }] }));
+  try {
+    await login(page, AGENT);
+    expect((await postJson(page, "/api/app/schedule/hours", { agentEmail: OTHER_AGENT, days })).status()).toBe(403);
+    const overlapping = days.map((day) => ({ ...day, ranges: [{ start: "09:00", end: "12:00" }, { start: "11:00", end: "13:00" }] }));
+    expect((await postJson(page, "/api/app/schedule/hours", { days: overlapping })).status()).toBe(400);
+    expect((await postJson(page, "/api/app/schedule/hours", { days })).status()).toBe(200);
+    await page.context().clearCookies();
+
+    await login(page, COORDINATOR);
+    const { slots } = await (await postJson(page, "/api/app/slots", { mode: "manual", agentId: "recAgent001", leadNumber: "10005" })).json();
+    const offered = Object.values(slots as Record<string, string[]>).flat();
+    expect(offered.length).toBeGreaterThan(0);
+    expect(offered.every((time) => (time >= "09:00" && time < "11:00") || (time >= "14:00" && time < "16:00"))).toBe(true);
+    await page.context().clearCookies();
+  } finally {
+    await admin().from("working_hours").delete().eq("agent_email", AGENT);
+    await admin().from("working_hours").insert(saved ?? []);
+  }
+});
+
+test("the hours screen refuses overlapping ranges and keeps separate ones", async ({ page }) => {
+  const { data: saved } = await admin().from("working_hours").select("*").eq("agent_email", AGENT);
+  const pick = async (control: ReturnType<Page["locator"]>, time: string) => {
+    await control.click();
+    await page.locator(".hti-pop").getByRole("button", { name: time, exact: true }).click();
+  };
+  try {
+    await admin().from("working_hours").delete().eq("agent_email", AGENT);
+    await admin().from("working_hours").insert([0, 1, 2, 3, 4, 5, 6].map((weekday) => ({ agent_email: AGENT, weekday, slot: 0, enabled: weekday === 0, start_time: "09:00", end_time: "15:30" })));
+    await login(page, AGENT);
+    await page.goto("/agent/hours");
+    await page.getByRole("button", { name: "הוספת טווח שעות" }).first().click();
+    const controls = page.locator("button.hti-ctl:not([disabled])");
+    await expect(controls).toHaveCount(4);
+    await pick(controls.nth(2), "15:00");
+    const overlap = page.getByRole("alert").filter({ hasText: "חופפים" });
+    await expect(overlap).toBeVisible();
+    await page.getByRole("button", { name: "שמירת שעות" }).click();
+    const { data: unchanged } = await admin().from("working_hours").select("slot").eq("agent_email", AGENT).eq("weekday", 0);
+    expect(unchanged).toHaveLength(1);
+
+    await pick(controls.nth(2), "17:00");
+    await pick(controls.nth(3), "19:00");
+    await expect(overlap).toHaveCount(0);
+    await page.getByRole("button", { name: "שמירת שעות" }).click();
+    await expect.poll(async () => (await admin().from("working_hours").select("slot").eq("agent_email", AGENT).eq("weekday", 0)).data?.length).toBe(2);
+    await page.reload();
+    await expect(page.locator("button.hti-ctl:not([disabled])")).toHaveCount(4);
+  } finally {
+    await admin().from("working_hours").delete().eq("agent_email", AGENT);
+    await admin().from("working_hours").insert(saved ?? []);
+  }
+});
+
 test("an agent reschedules and cancels on the phone layout", async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 390, height: 800 }, locale: "he-IL", timezoneId: "Asia/Jerusalem" });
   const page = await context.newPage();

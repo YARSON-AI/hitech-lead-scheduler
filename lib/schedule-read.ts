@@ -5,8 +5,15 @@ import { serverClient } from "@/lib/supabase/server";
 
 export async function readHours(agentEmail: string) {
   const supabase = await serverClient();
-  const { data } = await supabase.from("working_hours").select("weekday, enabled, start_time, end_time").eq("agent_email", agentEmail);
-  return (data ?? []).map((row) => ({ weekday: row.weekday, enabled: row.enabled, start: row.start_time.slice(0, 5), end: row.end_time.slice(0, 5) }));
+  const { data } = await supabase.from("working_hours").select("weekday, enabled, start_time, end_time").eq("agent_email", agentEmail).order("weekday").order("start_time");
+  type Day = { weekday: number; enabled: boolean; ranges: { start: string; end: string }[] };
+  const days = new Map<number, Day>();
+  for (const row of data ?? []) {
+    const day: Day = days.get(row.weekday) ?? { weekday: row.weekday, enabled: row.enabled, ranges: [] };
+    day.ranges.push({ start: row.start_time.slice(0, 5), end: row.end_time.slice(0, 5) });
+    days.set(row.weekday, day);
+  }
+  return [...days.values()];
 }
 
 export async function readOverrides(agentEmail: string) {

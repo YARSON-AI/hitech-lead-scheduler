@@ -92,6 +92,8 @@ describe("row level security", () => {
     const other = await a.from("date_overrides").insert({ agent_email: agentB, date: "2031-01-06", kind: "block" });
     expect(other.error).not.toBeNull();
     await a.from("working_hours").update({ end_time: "12:00" }).eq("agent_email", agentB);
+    const replaced = await a.rpc("save_working_hours", { p_agent: agentB, p_rows: [{ weekday: 0, slot: 0, enabled: true, start_time: "06:00", end_time: "07:00" }] });
+    expect(replaced.error).not.toBeNull();
     const { data } = await admin().from("working_hours").select("end_time").eq("agent_email", agentB).single();
     expect(data?.end_time).toBe("17:00:00");
   });

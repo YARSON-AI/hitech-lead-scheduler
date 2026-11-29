@@ -37,6 +37,17 @@ describe("availability rules", () => {
     expect(times(off)).toEqual([]);
   });
 
+  it("offers nothing in the gap between two ranges of one day", () => {
+    const split = agent({
+      hours: [
+        { weekday: 0, enabled: true, startTime: "09:00", endTime: "10:00" },
+        { weekday: 0, enabled: true, startTime: "11:00", endTime: "12:00" },
+      ],
+    });
+    expect(times(split)).toEqual(["09:00", "09:30", "11:00", "11:30"]);
+    expect(reason(split, "10:00")).toBe("outside_hours");
+  });
+
   it("applies block overrides, whole day and part of a day", () => {
     expect(times(agent({ overrides: [{ date: SUNDAY, kind: "block" }] }))).toEqual([]);
     const part = agent({ overrides: [{ date: SUNDAY, kind: "block", startTime: "10:00", endTime: "11:00" }] });

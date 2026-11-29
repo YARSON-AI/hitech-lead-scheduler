@@ -7,14 +7,16 @@ import { addDays } from "@/lib/engine/time";
 import { fromWall } from "@/lib/engine/time";
 import { pageOf, rowsFor } from "@/lib/booking/paging";
 import { agentDirectory } from "@/lib/integrations/airtable";
+import { adminClient } from "@/lib/supabase/admin";
 import { serverClient } from "@/lib/supabase/server";
 
-type Search = { range?: string; q?: string; agent?: string; from?: string; to?: string; page?: string; sort?: string; dir?: string };
+type Search = { range?: string; q?: string; agent?: string; by?: string; from?: string; to?: string; page?: string; sort?: string; dir?: string };
 
 const SORT: Record<string, string> = { start: "start_at", customer: "customer_name", agent: "agent_name" };
 
 const clean = (value: string) => value.replace(/[,()%*"\\]/g, " ").trim();
 const validDate = (value?: string) => (value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null);
+const validId = (value?: string) => (value && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value) ? value : null);
 
 export default async function BookingsPage({ searchParams }: { searchParams: Promise<Search> }) {
   await requirePage(STAFF);
@@ -35,6 +37,8 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
   const q = params.q ? clean(params.q) : "";
   if (q) query = query.or(`customer_name.ilike.%${q}%,lead_number.ilike.%${q}%`);
   if (params.agent) query = query.eq("agent_email", params.agent.toLowerCase());
+  const by = validId(params.by);
+  if (by) query = query.eq("booked_by", by);
   const from = validDate(params.from);
   const to = validDate(params.to);
   if (from) query = query.gte("start_at", fromWall(from, "00:00").toISOString());
@@ -42,12 +46,13 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
 
   const count = async (build: (base: ReturnType<typeof baseCount>) => ReturnType<typeof baseCount>) => (await build(baseCount())).count ?? 0;
   const baseCount = () => supabase.from("bookings").select("id", { count: "exact", head: true });
-  const [{ data, count: total }, upcoming, past, cancelled, roster] = await Promise.all([
+  const [{ data, count: total }, upcoming, past, cancelled, roster, { data: staff }] = await Promise.all([
     query.order(SORT[sort], { ascending: dir === "asc" }).order("id").range(...rowsFor(page)),
     count((base) => base.eq("status", "confirmed").gte("end_at", now)),
     count((base) => base.eq("status", "confirmed").lt("end_at", now)),
     count((base) => base.eq("status", "cancelled")),
     agentDirectory(),
+    adminClient().from("profiles").select("id, full_name").in("role", ["coordinator", "manager"]),
   ]);
 
   return (
@@ -56,6 +61,7 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
         rows={(data ?? []) as BookingRow[]}
         counts={{ upcoming, past, cancelled }}
         agentOptions={roster.map((agent) => ({ value: agent.email, label: agent.name })).sort((a, b) => a.label.localeCompare(b.label, "he"))}
+        staffOptions={(staff ?? []).map((row) => ({ value: row.id as string, label: row.full_name as string })).sort((a, b) => a.label.localeCompare(b.label, "he"))}
         range={range}
         page={page}
         total={total ?? 0}

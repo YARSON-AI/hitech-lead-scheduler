@@ -137,16 +137,36 @@ export function NewBookingView({ v }: { v: VM }) {
               <Card padding="lg">
                 <div style={{ display: "flex", alignItems: "center", gap: "12px", marginBottom: "20px", paddingBottom: "16px", borderBottom: "1px solid var(--border-subtle)", flexWrap: "wrap" }}>
                   <div style={{ borderRadius: "50%", background: "var(--color-primary-soft-2)", padding: "8px", color: "var(--color-primary-hover)", display: "flex" }}>
-                    <Icon name="users" size={20} />
+                    <Icon name={v.pickerCustomer && !v.pickerSpouse ? "user" : "users"} size={20} />
                   </div>
-                  <div style={{ flex: "1 1 160px", minWidth: "0" }}>
-                    <p style={{ font: "var(--type-h3)", color: "var(--text-brand)" }}>
-                      {v.pickerAgent}
-                    </p>
-                    <p style={{ font: "var(--type-body-sm)", color: "var(--text-tertiary)" }}>
-                      {v.pickerHint}
-                    </p>
-                  </div>
+                  {v.pickerCustomer ? (
+                    <div style={{ flex: "1 1 220px", minWidth: "0", display: "flex", flexDirection: "column", gap: "4px" }}>
+                      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", columnGap: "10px", rowGap: "2px", font: "var(--type-h3)", lineHeight: "1.2" }}>
+                        {[v.pickerCustomer, v.pickerSpouse].filter(Boolean).map((person: VM, index: number) => (
+                          <Fragment key={person.number}>
+                            {index > 0 && <span aria-hidden="true" style={{ color: "var(--text-secondary)" }}>+</span>}
+                            <span style={{ display: "inline-flex", alignItems: "baseline", gap: "8px", color: "var(--text-primary)" }}>
+                              <span>{person.name}</span>
+                              <span dir="ltr" style={{ color: "var(--text-tertiary)", fontVariantNumeric: "tabular-nums" }}>{person.number}</span>
+                            </span>
+                          </Fragment>
+                        ))}
+                      </div>
+                      <p style={{ font: "var(--type-body-sm)", color: "var(--text-tertiary)" }}>
+                        {v.pickerSpouse && <><span style={{ color: "var(--text-secondary)" }}>פגישה זוגית</span> ● </>}
+                        <span style={{ color: "var(--text-brand)" }}>{v.pickerAgent}</span> ● {v.pickerHint}
+                      </p>
+                    </div>
+                  ) : (
+                    <div style={{ flex: "1 1 160px", minWidth: "0" }}>
+                      <p style={{ font: "var(--type-h3)", color: "var(--text-brand)" }}>
+                        {v.pickerAgent}
+                      </p>
+                      <p style={{ font: "var(--type-body-sm)", color: "var(--text-tertiary)" }}>
+                        {v.pickerHint}
+                      </p>
+                    </div>
+                  )}
                   <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
                     <Badge tone="neutral" icon="clock">
                       {v.durationLabel}

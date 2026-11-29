@@ -107,8 +107,9 @@ const asMinutes = (time: string | null | undefined, fallback: number) => (time ?
 
 export function dayWindows(agent: AgentAvailability, date: string): { windows: Span[]; blocks: Span[] } {
   const weekday = weekdayOf(date);
-  const weekly = agent.hours.find((row) => row.weekday === weekday && row.enabled);
-  let windows: Span[] = weekly ? [[timeToMinutes(weekly.startTime), timeToMinutes(weekly.endTime)]] : [];
+  let windows: Span[] = agent.hours
+    .filter((row) => row.weekday === weekday && row.enabled)
+    .map((row): Span => [timeToMinutes(row.startTime), timeToMinutes(row.endTime)]);
   const blocks: Span[] = [];
   const dayOverrides = agent.overrides.filter((override) => override.date === date);
   for (const override of dayOverrides) {

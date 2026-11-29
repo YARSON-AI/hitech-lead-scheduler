@@ -327,6 +327,8 @@ export function NewBookingScreen({ specializations }: { specializations: Option[
         }}
       />
     ) : null,
+    pickerCustomer: lead,
+    pickerSpouse: spouseOn ? spouse : null,
     pickerAgent: spouseOn ? "הסוכן/ת של בן/בת הזוג" : mode === "manual" ? (manualName ?? "") : "הקצאה אוטומטית",
     pickerHint: forceScreen ? "הזן מועד ידנית" : "בחר מועד מהיומן",
     durationLabel: `${duration} דקות`,

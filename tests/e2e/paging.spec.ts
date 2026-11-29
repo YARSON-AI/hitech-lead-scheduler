@@ -45,6 +45,14 @@ test("the staff meetings list shows one page at a time", async ({ page }) => {
   await expect(rows.first()).toContainText(`${MARK} 59`);
 });
 
+test("the staff meetings list filters by who booked", async ({ page }) => {
+  const { data: profile } = await admin().from("profiles").select("id").eq("email", COORDINATOR).single();
+  await admin().from("bookings").update({ booked_by: profile!.id }).eq("customer_name", `${MARK} 07`);
+  await login(page, COORDINATOR);
+  await page.goto(`/admin?range=past&q=${encodeURIComponent(MARK)}&by=${profile!.id}`);
+  await expect(page.locator("tbody tr", { hasText: MARK })).toHaveCount(1);
+});
+
 test("the agent's past tab shows one page at a time", async ({ page }) => {
   await login(page, AGENT);
   await page.goto("/agent?tab=past");

@@ -7,12 +7,12 @@ import { controlStyle, formatDate, TIME_LIST, timeOptionStyle } from "@/componen
 import { useToast } from "@/components/shell/ToastProvider";
 import { api, ApiFailure } from "@/lib/client/api";
 import { dotted, isoDate } from "@/lib/client/format";
+import { MAX_RANGES, rangeProblems, type HourRange } from "@/lib/client/hours";
 
 export interface HourRow {
   weekday: number;
   enabled: boolean;
-  start: string;
-  end: string;
+  ranges: HourRange[];
 }
 
 export interface OverrideRow {
@@ -34,7 +34,18 @@ export interface HolidayRow {
 const NAMES = ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"];
 
 export function normalizeHours(rows: HourRow[]): HourRow[] {
-  return NAMES.map((_, weekday) => rows.find((row) => row.weekday === weekday) ?? { weekday, enabled: false, start: "09:00", end: "17:00" });
+  return NAMES.map((_, weekday) => rows.find((row) => row.weekday === weekday) ?? { weekday, enabled: false, ranges: [{ start: "09:00", end: "17:00" }] });
+}
+
+const byStart = (a: HourRange, b: HourRange) => a.start.localeCompare(b.start) || a.end.localeCompare(b.end);
+
+function nextRange(ranges: HourRange[]): HourRange | null {
+  const last = ranges.reduce((latest, range) => (range.end > latest ? range.end : latest), "00:00");
+  const from = TIME_LIST.findIndex((time) => time >= last);
+  if (from < 0) return null;
+  const start = Math.min(from + 2, TIME_LIST.length - 2);
+  if (start < from || start + 1 >= TIME_LIST.length) return null;
+  return { start: TIME_LIST[start], end: TIME_LIST[Math.min(start + 2, TIME_LIST.length - 1)] };
 }
 
 export function useHoursEditor(initial: HourRow[], agentEmail: string | undefined, savedText: [string, string]) {
@@ -44,43 +55,68 @@ export function useHoursEditor(initial: HourRow[], agentEmail: string | undefine
   const [open, setOpen] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  const update = (weekday: number, change: Partial<HourRow>) => setRows((list) => list.map((row) => (row.weekday === weekday ? { ...row, ...change } : row)));
-  const openWeekday = open ? Number(open.split("-")[0]) : null;
-  const openField = open?.split("-")[1];
-  const selected = openWeekday !== null ? rows[openWeekday][openField === "s" ? "start" : "end"] : null;
+  const update = (weekday: number, change: (row: HourRow) => Partial<HourRow>) => setRows((list) => list.map((row) => (row.weekday === weekday ? { ...row, ...change(row) } : row)));
+  const [openWeekday, openRange, openField] = open ? open.split("-") : [];
+  const field = openField === "s" ? "start" : "end";
+  const selected = open ? rows[Number(openWeekday)].ranges[Number(openRange)]?.[field] : null;
+  const problems = rows.map((row) => rangeProblems(row.ranges));
+  const invalid = problems.some((problem) => problem.message);
 
   return {
     days: rows.map((row) => {
       const on = row.enabled;
-      const startKey = `${row.weekday}-s`;
-      const endKey = `${row.weekday}-e`;
+      const added = row.ranges.length < MAX_RANGES ? nextRange(row.ranges) : null;
+      const { bad, message } = problems[row.weekday];
       return {
         key: row.weekday,
         name: NAMES[row.weekday],
-        start: row.start,
-        end: row.end,
         off: !on,
         trackBg: on ? "var(--color-primary)" : "var(--gray-300)",
         knob: on ? "22px" : "2px",
         opacity: on ? 1 : 0.5,
         toggle: () => {
-          update(row.weekday, { enabled: !on });
+          update(row.weekday, () => ({ enabled: !on }));
           setOpen(null);
         },
-        openStart: on ? () => setOpen(open === startKey ? null : startKey) : () => {},
-        openEnd: on ? () => setOpen(open === endKey ? null : endKey) : () => {},
-        startOpen: open === startKey,
-        endOpen: open === endKey,
-        startStyle: controlStyle(open === startKey, !on),
-        endStyle: controlStyle(open === endKey, !on),
+        error: message,
+        canAdd: on && !!added,
+        addLabel: row.ranges.length >= MAX_RANGES ? `עד ${MAX_RANGES} טווחים ביום` : "הוספת טווח שעות",
+        addRange: () => {
+          setOpen(null);
+          if (added) update(row.weekday, (current) => ({ ranges: [...current.ranges, added].sort(byStart) }));
+        },
+        ranges: row.ranges.map((range, index) => {
+          const startKey = `${row.weekday}-${index}-s`;
+          const endKey = `${row.weekday}-${index}-e`;
+          const wrong = bad.has(index);
+          const mark = (style: ReturnType<typeof controlStyle>) => (wrong ? { ...style, border: "2px solid var(--border-error)" } : style);
+          return {
+            key: `${index}-${range.start}-${range.end}`,
+            start: range.start,
+            end: range.end,
+            openStart: on ? () => setOpen(open === startKey ? null : startKey) : () => {},
+            openEnd: on ? () => setOpen(open === endKey ? null : endKey) : () => {},
+            startOpen: open === startKey,
+            endOpen: open === endKey,
+            startStyle: mark(controlStyle(open === startKey, !on)),
+            endStyle: mark(controlStyle(open === endKey, !on)),
+            first: index === 0,
+            remove: () => {
+              setOpen(null);
+              update(row.weekday, (current) => ({ ranges: current.ranges.filter((_, at) => at !== index) }));
+            },
+          };
+        }),
       };
     }),
     timeOptions: TIME_LIST.map((label) => ({
       label,
       style: timeOptionStyle(selected === label),
       pick: () => {
-        if (openWeekday === null) return;
-        update(openWeekday, openField === "s" ? { start: label } : { end: label });
+        if (!open) return;
+        update(Number(openWeekday), (current) => ({
+          ranges: current.ranges.map((range, at) => (at === Number(openRange) ? { ...range, [field]: label } : range)).sort(byStart),
+        }));
         setOpen(null);
       },
     })),
@@ -90,13 +126,17 @@ export function useHoursEditor(initial: HourRow[], agentEmail: string | undefine
       setOpen(null);
     },
     agSaveHours: async () => {
+      if (invalid) {
+        toast("השעות לא נשמרו", "יש לתקן את הטווחים המסומנים באדום.", "error");
+        return;
+      }
       setSaving(true);
       try {
         await api("/api/app/schedule/hours", { agentEmail, days: rows });
         toast(savedText[0], savedText[1]);
         router.refresh();
       } catch (failure) {
-        toast("השמירה נכשלה", failure instanceof ApiFailure ? failure.message : undefined, "error");
+        toast("השעות לא נשמרו", failure instanceof ApiFailure ? failure.message : undefined, "error");
       } finally {
         setSaving(false);
       }

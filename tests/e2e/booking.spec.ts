@@ -20,6 +20,7 @@ async function bookThroughScreen(page: Page, lead: string, note?: string) {
   await page.getByRole("button", { name: "קביעת פגישה" }).click();
   const time = page.getByRole("button", { name: /^\d\d:\d\d$/ }).first();
   await expect(time).toBeVisible({ timeout: 20000 });
+  await expect(page.getByText(lead).first()).toBeVisible();
   await time.click();
   if (note) await page.locator("textarea").fill(note);
   await page.getByRole("button", { name: /אישור מועד/ }).click();

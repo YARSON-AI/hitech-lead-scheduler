@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useState, useTransition, type CSSProperties } from "react";
 import { Badge, Button } from "@/components/ds";
 import { GLYPH, Glyph } from "@/components/views/bits";
 import { DateField, formatDate } from "@/components/views/pickers";
@@ -59,29 +59,38 @@ export interface BookingsData {
   rows: BookingRow[];
   counts: { upcoming: number; past: number; cancelled: number };
   agentOptions: { value: string; label: string }[];
+  staffOptions: { value: string; label: string }[];
   range: string;
   page: number;
   total: number;
   sort: { key: string; dir: "asc" | "desc" };
 }
 
-export function BookingsScreen({ rows, counts, agentOptions, range, page, total, sort }: BookingsData) {
+export function BookingsScreen({ rows, counts, agentOptions, staffOptions, range, page, total, sort }: BookingsData) {
   const router = useRouter();
   const path = usePathname();
   const params = useSearchParams();
   const common = useCommonVM();
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [search, setSearch] = useState(params.get("q") ?? "");
+  const [pending, startTransition] = useTransition();
+  const [picked, setPicked] = useState<Record<string, string | null>>({});
+
+  useEffect(() => {
+    if (!pending) setPicked({});
+  }, [pending]);
 
   const setParam = (changes: Record<string, string | null>) => {
+    setPicked((current) => ({ ...current, ...changes }));
     const next = new URLSearchParams(params.toString());
     if (!("page" in changes)) next.delete("page");
     for (const [key, value] of Object.entries(changes)) {
       if (value) next.set(key, value);
       else next.delete(key);
     }
-    router.replace(`${path}?${next}`);
+    startTransition(() => router.replace(`${path}?${next}`));
   };
+  const current = (key: string) => (key in picked ? picked[key] : params.get(key)) ?? "";
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -160,8 +169,8 @@ export function BookingsScreen({ rows, counts, agentOptions, range, page, total,
   ];
 
   const go = (id: string) => router.push(`/admin/bookings/${id}`);
-  const from = params.get("from");
-  const to = params.get("to");
+  const from = current("from") || null;
+  const to = current("to") || null;
 
   return (
     <>
@@ -181,8 +190,12 @@ export function BookingsScreen({ rows, counts, agentOptions, range, page, total,
           search,
           onSearch: (event: Change) => setSearch(event.target.value),
           agentFilterOptions: [{ value: "", label: "כל הסוכנים" }, ...agentOptions],
-          agentFilter: params.get("agent") ?? "",
+          agentFilter: current("agent"),
           onAgentFilter: (value: string) => setParam({ agent: value || null }),
+          staffFilterOptions: [{ value: "", label: "כל המתאמות" }, ...staffOptions],
+          staffFilter: current("by"),
+          onStaffFilter: (value: string) => setParam({ by: value || null }),
+          listBusy: pending,
           fromField: <DateField value={from ? localDate(from) : null} onChange={(date) => setParam({ from: isoDate(date) })} placeholder="בחירת תאריך" />,
           toField: <DateField value={to ? localDate(to) : null} onChange={(date) => setParam({ to: isoDate(date) })} placeholder="בחירת תאריך" />,
           bookingColumns,

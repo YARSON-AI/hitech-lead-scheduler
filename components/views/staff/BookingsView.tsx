@@ -38,6 +38,7 @@ export function BookingsView({ v }: { v: VM }) {
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "16px", alignItems: "end" }}>
                 <TextInput label="חיפוש" placeholder="שם לקוח/ה או מספר ליד" iconStart="search" value={v.search} onChange={v.onSearch} />
                 <SearchableSelect label="סוכן/ת" options={v.agentFilterOptions} value={v.agentFilter} onChange={v.onAgentFilter} placeholder="כל הסוכנים" />
+                <SearchableSelect label={'נקבעה ע"י'} options={v.staffFilterOptions} value={v.staffFilter} onChange={v.onStaffFilter} placeholder="כל המתאמות" />
                 <div style={{ display: "flex", flexDirection: "column", gap: "var(--gap-field)", position: "relative" }}>
                   <FieldLabel>
                     מתאריך
@@ -58,7 +59,7 @@ export function BookingsView({ v }: { v: VM }) {
             </Card>
           </>
         )}
-        <div className={`hti-cq hti-cq-bk ${v.cqMode}`}>
+        <div className={`hti-cq hti-cq-bk ${v.cqMode}`} aria-busy={v.listBusy} style={{ opacity: v.listBusy ? 0.45 : 1, transition: "opacity var(--dur-fast)" }}>
           <div className="hti-cqt">
             <Card padding="none">
               <div style={css(v.tableScroll)} className="hti-xscroll">
