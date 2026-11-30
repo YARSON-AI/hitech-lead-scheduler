@@ -14,21 +14,26 @@ export async function listBookings(input: ListQuery): Promise<ListResult> {
   const now = new Date().toISOString();
   const dir = input.dir ?? (input.range === "upcoming" ? "asc" : "desc");
 
-  let query = supabase.from("bookings").select("*", { count: "exact" });
+  const q = clean(input.q);
+  const filtered = <T extends ReturnType<typeof baseCount>>(base: T): T => {
+    let query = base;
+    if (q) query = query.or(`customer_name.ilike.%${q}%,lead_number.ilike.%${q}%`);
+    if (input.agent) query = query.eq("agent_email", input.agent.toLowerCase());
+    if (input.by) query = query.eq("booked_by", input.by);
+    if (input.from) query = query.gte("start_at", fromWall(input.from, "00:00").toISOString());
+    if (input.to) query = query.lt("start_at", fromWall(addDays(input.to, 1), "00:00").toISOString());
+    if (input.bookedFrom) query = query.gte("created_at", fromWall(input.bookedFrom, "00:00").toISOString());
+    if (input.bookedTo) query = query.lt("created_at", fromWall(addDays(input.bookedTo, 1), "00:00").toISOString());
+    return query;
+  };
+  const baseCount = () => supabase.from("bookings").select("id", { count: "exact", head: true });
+  const count = async (build: (base: ReturnType<typeof baseCount>) => ReturnType<typeof baseCount>) => (await build(filtered(baseCount()))).count ?? 0;
+
+  let query = filtered(supabase.from("bookings").select("*", { count: "exact" }));
   query = input.range === "cancelled" ? query.eq("status", "cancelled") : query.eq("status", "confirmed");
   if (input.range === "upcoming") query = query.gte("end_at", now);
   if (input.range === "past") query = query.lt("end_at", now);
-  const q = clean(input.q);
-  if (q) query = query.or(`customer_name.ilike.%${q}%,lead_number.ilike.%${q}%`);
-  if (input.agent) query = query.eq("agent_email", input.agent.toLowerCase());
-  if (input.by) query = query.eq("booked_by", input.by);
-  if (input.from) query = query.gte("start_at", fromWall(input.from, "00:00").toISOString());
-  if (input.to) query = query.lt("start_at", fromWall(addDays(input.to, 1), "00:00").toISOString());
-  if (input.bookedFrom) query = query.gte("created_at", fromWall(input.bookedFrom, "00:00").toISOString());
-  if (input.bookedTo) query = query.lt("created_at", fromWall(addDays(input.bookedTo, 1), "00:00").toISOString());
 
-  const count = async (build: (base: ReturnType<typeof baseCount>) => ReturnType<typeof baseCount>) => (await build(baseCount())).count ?? 0;
-  const baseCount = () => supabase.from("bookings").select("id", { count: "exact", head: true });
   const [{ data, count: total, error }, upcoming, past, cancelled] = await Promise.all([
     query.order(SORT[input.sort], { ascending: dir === "asc" }).order("id").range(...rowsFor(input.page)),
     count((base) => base.eq("status", "confirmed").gte("end_at", now)),

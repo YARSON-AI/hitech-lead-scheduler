@@ -41,6 +41,7 @@ test("the staff meetings list pages and filters in place, keeps them on the way 
   await page.getByPlaceholder("שם לקוח/ה או מספר ליד").fill(MARK);
   const rows = page.locator("tbody tr", { hasText: MARK });
   await expect(rows).toHaveCount(50);
+  await expect(page.getByRole("tab", { name: /עברו/ })).toContainText("60");
   await page.getByRole("navigation", { name: "מעבר בין עמודים" }).getByRole("button").last().click();
   await expect(rows).toHaveCount(10);
   await expect(page).toHaveURL(/\/admin$/);

@@ -14,6 +14,7 @@ const PUBLIC = new Set([
   "app/api/app/auth/login/route.ts",
   "app/api/app/auth/logout/route.ts",
   "app/api/app/auth/set-password/route.ts",
+  "app/api/app/auth/forgot-password/route.ts",
   "app/api/app/public/links/slots/route.ts",
   "app/api/app/public/links/book/route.ts",
   "app/api/app/public/dev-stub/route.ts",

@@ -27,6 +27,8 @@ export function UsersScreen({ rows }: { rows: UserRow[] }) {
   const toast = useToast();
   const common = useCommonVM();
   const [tab, setTab] = useState("all");
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
   const [addOpen, setAddOpen] = useState(false);
   const [addEmail, setAddEmail] = useState("");
   const [addName, setAddName] = useState("");
@@ -119,11 +121,15 @@ export function UsersScreen({ rows }: { rows: UserRow[] }) {
         <QuietButton paths={GLYPH.RESEND} label="שליחה מחדש" onClick={() => send(user)} />
       )}
       {user.kind !== "agent" && user.userId && <QuietButton paths={GLYPH.PENCIL} label="עריכת שם" onClick={() => openRename(user)} />}
-      {user.status === "active" && !user.self && <QuietButton paths={GLYPH.BAN} label="השבתה" onClick={() => setDeactivating(user)} tone="danger" />}
+      {(user.status === "active" || user.status === "invited") && !user.self && <QuietButton paths={GLYPH.BAN} label="השבתה" onClick={() => setDeactivating(user)} tone="danger" />}
     </div>
   );
 
-  const filtered = rows.filter((user) => tab === "all" || (tab === "agents" ? user.kind === "agent" : user.kind !== "agent"));
+  const term = search.trim();
+  const matching = rows.filter((user) => (!term || user.name.includes(term)) && (!statusFilter || user.status === statusFilter));
+  const filtered = matching
+    .filter((user) => tab === "all" || (tab === "agents" ? user.kind === "agent" : user.kind !== "agent"))
+    .sort((a, b) => a.name.localeCompare(b.name, "he"));
   const userRows = filtered.map((user) => ({
     ...user,
     role: ROLE_LABEL[user.kind],
@@ -145,12 +151,18 @@ export function UsersScreen({ rows }: { rows: UserRow[] }) {
     },
     usersHasTabs: rows.length > 0,
     usersTabs: [
-      { value: "all", label: "הכל", count: rows.length },
-      { value: "agents", label: "סוכנים", count: rows.filter((user) => user.kind === "agent").length },
-      { value: "coords", label: "מתאמות", count: rows.filter((user) => user.kind !== "agent").length },
+      { value: "all", label: "הכל", count: matching.length },
+      { value: "agents", label: "סוכנים", count: matching.filter((user) => user.kind === "agent").length },
+      { value: "coords", label: "מתאמות", count: matching.filter((user) => user.kind !== "agent").length },
     ],
     usersTab: tab,
     onUsersTab: setTab,
+    userSearch: search,
+    onUserSearch: (event: { target: { value: string } }) => setSearch(event.target.value),
+    userStatusOptions: [{ value: "", label: "כל הסטטוסים" }, ...(Object.keys(STATUS) as AccountStatus[]).map((status) => ({ value: status, label: STATUS[status][2] }))],
+    userStatus: statusFilter,
+    onUserStatus: (value: string) => setStatusFilter(value),
+    usersNoMatch: rows.length > 0 && userRows.length === 0,
     usersError: false,
     usersEmpty: rows.length === 0,
     usersTableOn: userRows.length > 0,

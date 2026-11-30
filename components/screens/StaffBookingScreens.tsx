@@ -122,6 +122,7 @@ export function BookingsScreen({ initial, agentOptions, staffOptions }: Bookings
     remote: !row.in_person_address,
     where: row.in_person_address ?? "מרחוק",
     status: statusOf(row),
+    bookedAt: fmtDate(row.created_at),
     bookedBy: row.booked_by_name ?? (row.source === "staff" ? "—" : "לקוח/ה בקישור"),
     raw: row,
   }));
@@ -164,6 +165,7 @@ export function BookingsScreen({ initial, agentOptions, staffOptions }: Bookings
       width: 90,
       render: (row: Row) => (row.remote ? <TeamsLink url={row.raw.teams_join_url} state={teamsState(row.raw)} variant="compact" /> : <span style={{ display: "block", color: "var(--text-placeholder)" }}>—</span>),
     },
+    { key: "bookedAt", title: "תאריך תיאום", nowrap: true, width: 100, render: (row: Row) => <span dir="ltr" style={{ fontVariantNumeric: "tabular-nums" }}>{row.bookedAt}</span> },
     {
       key: "status",
       title: "סטטוס",

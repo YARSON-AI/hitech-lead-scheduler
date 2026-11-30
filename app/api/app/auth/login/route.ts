@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { leftRoster } from "@/lib/auth/accounts";
 import { returnPath, twoStepPath, type Role } from "@/lib/auth/types";
 import { ApiError, clientIp, hitRateLimit, publicRoute } from "@/lib/http/route";
 import { adminClient } from "@/lib/supabase/admin";
@@ -17,8 +18,8 @@ export const POST = publicRoute({ schema }, async ({ body, request }) => {
   const { data, error } = await supabase.auth.signInWithPassword({ email: body.email, password: body.password });
   if (error || !data.user) throw wrong();
 
-  const { data: profile } = await supabase.from("profiles").select("status, role").eq("id", data.user.id).maybeSingle();
-  if (!profile || profile.status !== "active") {
+  const { data: profile } = await supabase.from("profiles").select("status, role, agent_email").eq("id", data.user.id).maybeSingle();
+  if (!profile || profile.status !== "active" || (await leftRoster(profile))) {
     await supabase.auth.signOut();
     throw wrong();
   }

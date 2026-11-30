@@ -108,6 +108,36 @@ test("invite, set password, sign in, reset, deactivate", async ({ page, browser 
   await agentContext.close();
 });
 
+test("an invited agent who left the roster cannot set a password, and an invite can be deactivated", async ({ page, browser }) => {
+  await removeUser(NEW_AGENT);
+  await loginManager(page);
+  await page.goto("/admin/users");
+  const row = page.locator("tr", { hasText: NEW_AGENT });
+  const stale = linkInOutbox(NEW_AGENT);
+  await row.locator("button").first().click();
+  const link = await waitForLink(NEW_AGENT, stale);
+  const token = new URL(link).searchParams.get("t");
+
+  const context = await browser.newContext();
+  const agent = await context.newPage();
+  await admin().from("profiles").update({ agent_email: `gone@${D}` }).eq("email", NEW_AGENT);
+  await agent.goto(link);
+  await expect(agent.locator('input[type="password"]')).toHaveCount(0);
+  expect((await postJson(agent, "/api/app/auth/set-password", { token, password: NEW_PASSWORD })).status()).toBe(410);
+
+  await admin().from("profiles").update({ agent_email: NEW_AGENT }).eq("email", NEW_AGENT);
+  await agent.goto(link);
+  await expect(agent.locator('input[type="password"]').first()).toBeVisible();
+
+  await page.reload();
+  await row.getByRole("button", { name: "השבתה" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "השבתה" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await agent.goto(link);
+  await expect(agent.locator('input[type="password"]')).toHaveCount(0);
+  await context.close();
+});
+
 test("a manager adds a coordinator by email", async ({ page, browser }) => {
   await loginManager(page);
   await page.goto("/admin/users");
@@ -129,6 +159,30 @@ test("a manager adds a coordinator by email", async ({ page, browser }) => {
   await expect(coordinator).toHaveURL(/\/admin$/);
   expect(await userByEmail(NEW_COORD)).not.toBeNull();
   await context.close();
+});
+
+test("forgot password sends a link only to an existing account and the new password works", async ({ page }) => {
+  const email = `coordinator2@${D}`;
+  const stale = linkInOutbox(email);
+  await page.goto("/login");
+  await page.getByRole("button", { name: "שכחתי סיסמה" }).click();
+  await page.locator("input").first().fill(`nobody@${D}`);
+  await page.getByRole("button", { name: "שליחת קישור" }).click();
+  await expect(page.getByRole("button", { name: "שליחת קישור" })).toHaveCount(0, { timeout: 15000 });
+  expect(linkInOutbox(`nobody@${D}`)).toBeNull();
+
+  await page.getByRole("button", { name: "חזרה לכניסה" }).click();
+  await page.getByRole("button", { name: "שכחתי סיסמה" }).click();
+  await page.locator("input").first().fill(email);
+  await page.getByRole("button", { name: "שליחת קישור" }).click();
+  await expect(page.getByRole("button", { name: "שליחת קישור" })).toHaveCount(0, { timeout: 15000 });
+  await page.goto(await waitForLink(email, stale));
+  await page.locator('input[type="password"]').nth(0).fill(PASSWORD);
+  await page.locator('input[type="password"]').nth(1).fill(PASSWORD);
+  await page.locator('button[type="submit"]').click();
+  await expect(page.locator('input[type="password"]')).toHaveCount(0, { timeout: 15000 });
+  await login(page, email);
+  await expect(page).toHaveURL(/\/admin$/);
 });
 
 test("sign-in returns to the page that was asked for", async ({ page }) => {

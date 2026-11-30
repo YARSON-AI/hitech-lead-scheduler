@@ -5,7 +5,7 @@ import { homeFor, twoStepPath, type Role } from "@/lib/auth/types";
 
 const LEGACY_API = /^\/api\/(agents|auth|calcom|delete-allday-event|document-manual-assignment|specializations|spouse-meeting|validate-leads)(\/|$)/;
 const ENGINE_ONLY = /^\/(login|set-password|admin|agent|b|dev)(\/|$)|^\/api\/(app|cron|n8n)(\/|$)/;
-const PUBLIC = /^\/(set-password|b|dev)(\/|$)|^\/api\/app\/public(\/|$)|^\/api\/app\/auth\/(login|set-password|logout)$|^\/api\/(cron|n8n)(\/|$)/;
+const PUBLIC = /^\/(set-password|b|dev)(\/|$)|^\/api\/app\/public(\/|$)|^\/api\/app\/auth\/(login|set-password|forgot-password|logout)$|^\/api\/(cron|n8n)(\/|$)/;
 const LOGIN = /^\/login\/?$/;
 const TWO_STEP = /^\/login\/two-step\/?$/;
 

@@ -6,7 +6,8 @@ import { adminClient } from "@/lib/supabase/admin";
 import { ApiError, notFound } from "@/lib/http/route";
 import type { Actor, Role } from "./types";
 
-const INVITE_DAYS = 7;
+const INVITE_MS = 7 * 86400000;
+const RESET_MS = 3600000;
 
 export const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
 const randomPassword = () => `Aa1${randomBytes(32).toString("base64url")}`;
@@ -64,18 +65,18 @@ async function audit(actor: Actor | null, targetEmail: string, action: string, d
   if (error) throw error;
 }
 
-async function issueLink(actor: Actor, userId: string, email: string, name: string, origin: string, kind: "invite" | "reinvite") {
+async function issueLink(actor: Actor | null, userId: string, email: string, name: string, origin: string, kind: "invite" | "reinvite", validMs = INVITE_MS) {
   const db = adminClient();
   const token = randomBytes(32).toString("base64url");
   await db.from("account_invites").update({ revoked_at: new Date().toISOString() }).eq("user_id", userId).is("used_at", null).is("revoked_at", null);
   const { error } = await db.from("account_invites").insert({
     user_id: userId,
     token_hash: hashToken(token),
-    expires_at: new Date(Date.now() + INVITE_DAYS * 86400000).toISOString(),
+    expires_at: new Date(Date.now() + validMs).toISOString(),
   });
   if (error) throw error;
   await n8n().sendAccountLink({ to: email, name, link: `${origin}/set-password?t=${token}`, kind });
-  await audit(actor, email, kind === "invite" ? "invited" : "reinvited");
+  await audit(actor, email, actor ? (kind === "invite" ? "invited" : "reinvited") : "reset_requested");
 }
 
 async function createAccount(email: string, role: Role, name: string, agentEmail: string | null, actor: Actor): Promise<string> {
@@ -134,6 +135,12 @@ export async function reinvite(actor: Actor, userId: string, origin: string): Pr
   await issueLink(actor, userId, profile.email, profile.full_name, origin, "reinvite");
 }
 
+export async function requestReset(email: string, origin: string): Promise<void> {
+  const { data: profile } = await adminClient().from("profiles").select("id, email, full_name, role, agent_email, status").eq("email", email).maybeSingle();
+  if (!profile || (profile.status !== "active" && profile.status !== "invited") || (await leftRoster(profile))) return;
+  await issueLink(null, profile.id, profile.email, profile.full_name, origin, "reinvite", RESET_MS);
+}
+
 export async function deactivate(actor: Actor, userId: string): Promise<void> {
   if (userId === actor.id) throw new ApiError(400, "self", "לא ניתן להשבית את החשבון שלך");
   const db = adminClient();
@@ -162,6 +169,12 @@ export async function renameUser(actor: Actor, userId: string, name: string): Pr
   await audit(actor, profile.email, "renamed", { before: profile.full_name, after: name });
 }
 
+export async function leftRoster(profile: { role: string; agent_email: string | null }): Promise<boolean> {
+  if (profile.role !== "agent") return false;
+  const roster = await airtable().listAgents();
+  return !roster.some((agent) => agent.email === profile.agent_email);
+}
+
 export async function inviteIsOpen(token: string): Promise<{ email: string } | null> {
   const db = adminClient();
   const { data: invite } = await db
@@ -170,12 +183,17 @@ export async function inviteIsOpen(token: string): Promise<{ email: string } | n
     .eq("token_hash", hashToken(token))
     .maybeSingle();
   if (!invite || invite.used_at || invite.revoked_at || new Date(invite.expires_at) < new Date()) return null;
-  const { data: profile } = await db.from("profiles").select("email").eq("id", invite.user_id).maybeSingle();
-  return profile ? { email: profile.email } : null;
+  const { data: profile } = await db.from("profiles").select("email, role, agent_email").eq("id", invite.user_id).maybeSingle();
+  if (!profile || (await leftRoster(profile))) return null;
+  return { email: profile.email };
 }
 
 export async function setPasswordWithToken(token: string, password: string): Promise<boolean> {
   const db = adminClient();
+  const { data: pending } = await db.from("account_invites").select("user_id").eq("token_hash", hashToken(token)).maybeSingle();
+  if (!pending) return false;
+  const { data: owner } = await db.from("profiles").select("role, agent_email").eq("id", pending.user_id).maybeSingle();
+  if (!owner || (await leftRoster(owner))) return false;
   const { data: invite } = await db
     .from("account_invites")
     .update({ used_at: new Date().toISOString() })

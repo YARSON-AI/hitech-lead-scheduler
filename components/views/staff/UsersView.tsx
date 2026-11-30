@@ -2,7 +2,7 @@
 
  
 import { Fragment } from "react";
-import { Button, Card, EmptyState, Table, Tabs } from "@/components/ds";
+import { Button, Card, EmptyState, SearchableSelect, Table, Tabs, TextInput } from "@/components/ds";
 import { css, type VM } from "@/components/views/vm";
 
 export function UsersView({ v }: { v: VM }) {
@@ -27,6 +27,19 @@ export function UsersView({ v }: { v: VM }) {
         {v.usersHasTabs && (
           <>
             <Tabs variant="pills" tabs={v.usersTabs} value={v.usersTab} onChange={v.onUsersTab} />
+            <Card padding="md">
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "16px", alignItems: "end" }}>
+                <TextInput label="חיפוש" placeholder="שם" iconStart="search" value={v.userSearch} onChange={v.onUserSearch} />
+                <SearchableSelect label="סטטוס" options={v.userStatusOptions} value={v.userStatus} onChange={v.onUserStatus} placeholder="כל הסטטוסים" />
+              </div>
+            </Card>
+          </>
+        )}
+        {v.usersNoMatch && (
+          <>
+            <Card padding="lg">
+              <EmptyState icon="users" title="לא נמצאו משתמשים" />
+            </Card>
           </>
         )}
         {v.usersError && (
