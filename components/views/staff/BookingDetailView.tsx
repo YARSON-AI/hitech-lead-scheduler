@@ -176,7 +176,7 @@ export function BookingDetailView({ v }: { v: VM }) {
                         <div style={{ font: "var(--type-label)", color: "var(--text-primary)" }}>
                           {h.action}
                         </div>
-                        <div style={{ font: "var(--type-body-sm)", color: "var(--text-secondary)", textWrap: "pretty" }}>
+                        <div style={{ font: "var(--type-body-sm)", color: "var(--text-secondary)", textWrap: "pretty", whiteSpace: "pre-line" }}>
                           {h.detail}
                         </div>
                         <div style={{ font: "var(--type-caption)", color: "var(--text-tertiary)", marginTop: "2px" }}>

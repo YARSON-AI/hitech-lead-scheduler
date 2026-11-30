@@ -32,7 +32,7 @@ for (const [name, viewport] of [
     test("every coordinator screen opens", async ({ page }) => {
       const id = await anyBookingId();
       await login(page, COORDINATOR);
-      await visit(page, ["/", "/admin", "/admin?range=past", "/admin?range=cancelled", `/admin/bookings/${id}`, `/admin/bookings/${id}/reschedule`, `/admin/bookings/${id}/transfer`, "/admin/alerts", "/admin/links"]);
+      await visit(page, ["/", "/admin", `/admin/bookings/${id}`, `/admin/bookings/${id}/reschedule`, `/admin/bookings/${id}/transfer`, "/admin/alerts", "/admin/links"]);
     });
 
     test("every manager screen opens", async ({ page }) => {

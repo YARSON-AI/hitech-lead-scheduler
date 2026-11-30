@@ -2,6 +2,8 @@ import "server-only";
 import { adminClient } from "@/lib/supabase/admin";
 import { raiseAlert } from "./core";
 
+export const MANAGER_ALERTS = ["calendar_unreadable", "handoff_failed"];
+
 export async function runBookingChecks(): Promise<{ missingEvent: number; missingTeams: number }> {
   const db = adminClient();
   const cutoff = new Date(Date.now() - 5 * 60000).toISOString();

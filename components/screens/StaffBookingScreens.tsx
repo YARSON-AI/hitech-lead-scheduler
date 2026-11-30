@@ -1,7 +1,7 @@
 "use client";
 
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState, useTransition, type CSSProperties } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState, useTransition, type CSSProperties } from "react";
 import { Badge, Button } from "@/components/ds";
 import { GLYPH, Glyph } from "@/components/views/bits";
 import { DateField, formatDate } from "@/components/views/pickers";
@@ -14,6 +14,7 @@ import { NewBookingView } from "@/components/views/staff/NewBookingView";
 import { Pager } from "@/components/views/Pager";
 import { TeamsLink, teamsState } from "@/components/views/TeamsLink";
 import { useToast } from "@/components/shell/ToastProvider";
+import { DEFAULT_LIST, type ListQuery, type ListResult } from "@/lib/booking/list-query";
 import type { BookingEvent, BookingRow } from "@/lib/booking/types";
 import { api, ApiFailure } from "@/lib/client/api";
 import { CANCEL_BY_OPTIONS, whenText } from "@/lib/client/bookingView";
@@ -56,46 +57,55 @@ function LeadLink({ lead }: { lead: string | null }) {
 }
 
 export interface BookingsData {
-  rows: BookingRow[];
-  counts: { upcoming: number; past: number; cancelled: number };
+  initial: ListResult;
   agentOptions: { value: string; label: string }[];
   staffOptions: { value: string; label: string }[];
-  range: string;
-  page: number;
-  total: number;
-  sort: { key: string; dir: "asc" | "desc" };
 }
 
-export function BookingsScreen({ rows, counts, agentOptions, staffOptions, range, page, total, sort }: BookingsData) {
+let remembered: { query: ListQuery; result: ListResult; datesOpen: boolean } | null = null;
+
+export function BookingsScreen({ initial, agentOptions, staffOptions }: BookingsData) {
   const router = useRouter();
-  const path = usePathname();
-  const params = useSearchParams();
   const common = useCommonVM();
+  const toast = useToast();
+  const [restored] = useState(() => remembered);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [search, setSearch] = useState(params.get("q") ?? "");
+  const [datesOpen, setDatesOpen] = useState(restored?.datesOpen ?? false);
+  const [query, setQuery] = useState<ListQuery>(restored?.query ?? DEFAULT_LIST);
+  const [result, setResult] = useState(restored?.result ?? initial);
+  const [search, setSearch] = useState(restored?.query.q ?? "");
   const [pending, startTransition] = useTransition();
-  const [picked, setPicked] = useState<Record<string, string | null>>({});
+  const latest = useRef(0);
+  const { rows, total, counts } = result;
 
   useEffect(() => {
-    if (!pending) setPicked({});
-  }, [pending]);
+    remembered = { query, result, datesOpen };
+  }, [query, result, datesOpen]);
 
-  const setParam = (changes: Record<string, string | null>) => {
-    setPicked((current) => ({ ...current, ...changes }));
-    const next = new URLSearchParams(params.toString());
-    if (!("page" in changes)) next.delete("page");
-    for (const [key, value] of Object.entries(changes)) {
-      if (value) next.set(key, value);
-      else next.delete(key);
+  const load = async (next: ListQuery, request: number) => {
+    try {
+      const fresh = await api<ListResult>("/api/app/bookings/list", next);
+      if (request === latest.current) setResult(fresh);
+    } catch (failure) {
+      if (request === latest.current) toast("טעינת הפגישות נכשלה", failure instanceof ApiFailure ? failure.message : undefined, "error");
     }
-    startTransition(() => router.replace(`${path}?${next}`));
   };
-  const current = (key: string) => (key in picked ? picked[key] : params.get(key)) ?? "";
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      if ((params.get("q") ?? "") !== search) setParam({ q: search || null });
-    }, 300);
+    if (restored) void load(restored.query, ++latest.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const update = (changes: Partial<ListQuery>) => {
+    const next = { ...query, page: 1, ...changes };
+    setQuery(next);
+    const request = ++latest.current;
+    startTransition(() => load(next, request));
+  };
+
+  useEffect(() => {
+    if (search.trim() === query.q) return;
+    const timer = setTimeout(() => update({ q: search.trim() }), 300);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [search]);
@@ -169,8 +179,10 @@ export function BookingsScreen({ rows, counts, agentOptions, staffOptions, range
   ];
 
   const go = (id: string) => router.push(`/admin/bookings/${id}`);
-  const from = current("from") || null;
-  const to = current("to") || null;
+  const dateCount = [query.from, query.to, query.bookedFrom, query.bookedTo].filter(Boolean).length;
+  const dateField = (key: "from" | "to" | "bookedFrom" | "bookedTo") => (
+    <DateField value={query[key] ? localDate(query[key]) : null} onChange={(date) => update({ [key]: isoDate(date) })} onClear={() => update({ [key]: null })} placeholder="בחירת תאריך" />
+  );
 
   return (
     <>
@@ -182,28 +194,34 @@ export function BookingsScreen({ rows, counts, agentOptions, staffOptions, range
             { value: "past", label: "עברו", count: counts.past },
             { value: "cancelled", label: "מבוטלות", count: counts.cancelled },
           ],
-          range,
-          onRange: (value: string) => setParam({ range: value, sort: null, dir: null }),
+          range: query.range,
+          onRange: (value: ListQuery["range"]) => update({ range: value, sort: "start", dir: null }),
           filterBtnVariant: filtersOpen ? "primary" : "outline",
           toggleFilters: () => setFiltersOpen(!filtersOpen),
           showFilters: !common.isPhone || filtersOpen,
           search,
           onSearch: (event: Change) => setSearch(event.target.value),
           agentFilterOptions: [{ value: "", label: "כל הסוכנים" }, ...agentOptions],
-          agentFilter: current("agent"),
-          onAgentFilter: (value: string) => setParam({ agent: value || null }),
+          agentFilter: query.agent ?? "",
+          onAgentFilter: (value: string) => update({ agent: value || null }),
           staffFilterOptions: [{ value: "", label: "כל המתאמות" }, ...staffOptions],
-          staffFilter: current("by"),
-          onStaffFilter: (value: string) => setParam({ by: value || null }),
+          staffFilter: query.by ?? "",
+          onStaffFilter: (value: string) => update({ by: value || null }),
           listBusy: pending,
-          fromField: <DateField value={from ? localDate(from) : null} onChange={(date) => setParam({ from: isoDate(date) })} placeholder="בחירת תאריך" />,
-          toField: <DateField value={to ? localDate(to) : null} onChange={(date) => setParam({ to: isoDate(date) })} placeholder="בחירת תאריך" />,
+          fromField: dateField("from"),
+          toField: dateField("to"),
+          showDates: datesOpen,
+          toggleDates: () => setDatesOpen(!datesOpen),
+          datesBtnVariant: datesOpen || dateCount ? "primary" : "outline",
+          datesLabel: dateCount ? `תאריכים (${dateCount})` : "תאריכים",
+          bookedFromField: dateField("bookedFrom"),
+          bookedToField: dateField("bookedTo"),
           bookingColumns,
           bookingRows,
           goDetail: (row: Row) => go(row.id),
-          sortKey: sort.key,
-          sortDir: sort.dir,
-          onSort: (key: string, dir: "asc" | "desc") => setParam({ sort: key, dir }),
+          sortKey: query.sort,
+          sortDir: result.dir,
+          onSort: (key: ListQuery["sort"], dir: "asc" | "desc") => update({ sort: key, dir }),
           stop: (event: { stopPropagation: () => void }) => event.stopPropagation(),
           videoIcon: <Glyph paths={GLYPH.VIDEO} size={15} />,
           pinIcon: <Glyph paths={PIN} size={15} />,
@@ -219,7 +237,7 @@ export function BookingsScreen({ rows, counts, agentOptions, staffOptions, range
           })),
         }}
       />
-      <Pager page={page} total={total} onPage={(next) => setParam({ page: next > 1 ? String(next) : null })} />
+      <Pager page={query.page} total={total} onPage={(next) => update({ page: next })} />
     </>
   );
 }
@@ -230,6 +248,7 @@ const EVENT_VIEW: Record<string, { action: string; icon: string; bg: string; fg:
   cancelled: { action: "הפגישה בוטלה", icon: "x", bg: "var(--red-50)", fg: "var(--status-error)" },
   transferred: { action: "העברה לסוכן/ת", icon: "users", bg: "var(--purple-50)", fg: "var(--purple-500)" },
   email_changed: { action: "שינוי מייל הלקוח/ה", icon: "mail", bg: "var(--teal-50)", fg: "var(--color-primary)" },
+  agent_email_changed: { action: "שינוי מייל הסוכן/ת", icon: "mail", bg: "var(--teal-50)", fg: "var(--color-primary)" },
   forced: { action: "קביעה כפויה", icon: "alert-triangle", bg: "var(--amber-50)", fg: "var(--status-warning)" },
   handoff_failed: { action: "הקביעה נכשלה", icon: "alert-circle", bg: "var(--red-50)", fg: "var(--status-error)" },
 };
@@ -253,7 +272,8 @@ function eventDetail(event: BookingEvent): string {
     case "transferred":
       return `מ${before.agent} ל${after.agent}`;
     case "email_changed":
-      return `${before.email ?? "—"} ← ${after.email}`;
+    case "agent_email_changed":
+      return `קודם: ${before.email ?? "—"}\nחדש: ${after.email}`;
     case "forced":
       return `המועד נקבע ללא בדיקת זמינות: ${when(after.start)}`;
     default:

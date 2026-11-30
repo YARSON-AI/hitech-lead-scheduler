@@ -54,6 +54,7 @@ afterAll(async () => {
   const db = admin();
   await db.from("working_hours").delete().like("agent_email", `${P}%`);
   await db.from("date_overrides").delete().like("agent_email", `${P}%`);
+  await db.from("alerts").delete().like("agent_email", `${P}%`);
   await db.from("bookings").delete().like("agent_email", `${P}%`);
   await removeUsersLike(P);
 });
@@ -126,6 +127,16 @@ describe("row level security", () => {
     await upgradeToAal2(m);
     const { data } = await m.from("settings").select("profile");
     expect(data?.map((row) => row.profile).sort()).toEqual(["regular", "spouse"]);
+  });
+
+  it("shows calendar alerts to managers only", async () => {
+    await admin().from("alerts").insert([
+      { kind: "calendar_unreadable", agent_email: agentA, agent_name: "A" },
+      { kind: "no_teams_link", agent_email: agentA, agent_name: "A", booking_id: bookingA },
+    ]);
+    const kinds = async (client: typeof c) => ((await client.from("alerts").select("kind").eq("agent_email", agentA)).data ?? []).map((row) => row.kind).sort();
+    expect(await kinds(c)).toEqual(["no_teams_link"]);
+    expect(await kinds(m)).toEqual(["calendar_unreadable", "no_teams_link"]);
   });
 
   it("blocks a deactivated user even with a valid session", async () => {

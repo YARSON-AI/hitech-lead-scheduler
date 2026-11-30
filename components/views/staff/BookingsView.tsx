@@ -35,26 +35,53 @@ export function BookingsView({ v }: { v: VM }) {
         {v.showFilters && (
           <>
             <Card padding="md">
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "16px", alignItems: "end" }}>
-                <TextInput label="חיפוש" placeholder="שם לקוח/ה או מספר ליד" iconStart="search" value={v.search} onChange={v.onSearch} />
-                <SearchableSelect label="סוכן/ת" options={v.agentFilterOptions} value={v.agentFilter} onChange={v.onAgentFilter} placeholder="כל הסוכנים" />
-                <SearchableSelect label={'נקבעה ע"י'} options={v.staffFilterOptions} value={v.staffFilter} onChange={v.onStaffFilter} placeholder="כל המתאמות" />
-                <div style={{ display: "flex", flexDirection: "column", gap: "var(--gap-field)", position: "relative" }}>
-                  <FieldLabel>
-                    מתאריך
-                  </FieldLabel>
-                  <div>
-                    {v.fromField}
+              <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: "16px", alignItems: "flex-end" }}>
+                  <div style={{ flex: "1 1 560px", minWidth: "0", display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "16px", alignItems: "end" }}>
+                    <TextInput label="חיפוש" placeholder="שם לקוח/ה או מספר ליד" iconStart="search" value={v.search} onChange={v.onSearch} />
+                    <SearchableSelect label="סוכן/ת" options={v.agentFilterOptions} value={v.agentFilter} onChange={v.onAgentFilter} placeholder="כל הסוכנים" />
+                    <SearchableSelect label={'נקבעה ע"י'} options={v.staffFilterOptions} value={v.staffFilter} onChange={v.onStaffFilter} placeholder="כל המתאמות" />
                   </div>
+                  <Button size="md" variant={v.datesBtnVariant} iconStart="calendar" onClick={v.toggleDates} aria-expanded={v.showDates}>
+                    {v.datesLabel}
+                  </Button>
                 </div>
-                <div style={{ display: "flex", flexDirection: "column", gap: "var(--gap-field)", position: "relative" }}>
-                  <FieldLabel>
-                    עד תאריך
-                  </FieldLabel>
-                  <div>
-                    {v.toField}
+                {v.showDates && (
+                  <div className="hti-slide-down" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "16px", alignItems: "end" }}>
+                    <div style={{ display: "flex", flexDirection: "column", gap: "var(--gap-field)", position: "relative" }}>
+                      <FieldLabel>
+                        פגישה מתאריך
+                      </FieldLabel>
+                      <div>
+                        {v.fromField}
+                      </div>
+                    </div>
+                    <div style={{ display: "flex", flexDirection: "column", gap: "var(--gap-field)", position: "relative" }}>
+                      <FieldLabel>
+                        פגישה עד תאריך
+                      </FieldLabel>
+                      <div>
+                        {v.toField}
+                      </div>
+                    </div>
+                    <div style={{ display: "flex", flexDirection: "column", gap: "var(--gap-field)", position: "relative" }}>
+                      <FieldLabel>
+                        תיאום מתאריך
+                      </FieldLabel>
+                      <div>
+                        {v.bookedFromField}
+                      </div>
+                    </div>
+                    <div style={{ display: "flex", flexDirection: "column", gap: "var(--gap-field)", position: "relative" }}>
+                      <FieldLabel>
+                        תיאום עד תאריך
+                      </FieldLabel>
+                      <div>
+                        {v.bookedToField}
+                      </div>
+                    </div>
                   </div>
-                </div>
+                )}
               </div>
             </Card>
           </>

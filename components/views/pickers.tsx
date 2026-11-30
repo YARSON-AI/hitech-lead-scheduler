@@ -42,12 +42,14 @@ export function DateField({
   disabled,
   placeholder,
   today = new Date(),
+  onClear,
 }: {
   value: Date | null;
   onChange: (date: Date) => void;
   disabled?: boolean;
   placeholder?: string;
   today?: Date;
+  onClear?: () => void;
 }) {
   const [rect, setRect] = useState<Rect | null>(null);
 
@@ -111,14 +113,28 @@ export function DateField({
     );
   }
 
+  const clearable = !!(value && onClear && !disabled);
   return (
-    <>
+    <div style={{ position: "relative" }}>
       <button type="button" className="hti-ctl" disabled={!!disabled} aria-haspopup="dialog" aria-expanded={!!rect} onClick={disabled ? undefined : toggle} style={controlStyle(!!rect, disabled)}>
         <span dir="ltr">{value ? formatDate(value) : placeholder}</span>
-        <Icon name="calendar" size={18} />
+        <span style={{ display: "flex", visibility: clearable ? "hidden" : "visible" }}>
+          <Icon name="calendar" size={18} />
+        </span>
       </button>
+      {clearable && (
+        <button
+          type="button"
+          aria-label="ניקוי התאריך"
+          title="ניקוי התאריך"
+          onClick={onClear}
+          style={{ position: "absolute", top: "50%", insetInlineEnd: 6, transform: "translateY(-50%)", width: 32, height: 32, display: "flex", alignItems: "center", justifyContent: "center", border: "none", borderRadius: "var(--radius-sm)", background: "transparent", color: "var(--text-tertiary)", cursor: "pointer" }}
+        >
+          <Icon name="x" size={18} />
+        </button>
+      )}
       {popup}
-    </>
+    </div>
   );
 }
 

@@ -1,7 +1,8 @@
 import { expect, test } from "@playwright/test";
-import { admin, AGENT, COORDINATOR, login } from "./helpers";
+import { admin, AGENT, COORDINATOR, login, postJson } from "./helpers";
 
 const MARK = "דף בדיקה";
+const LIST = { range: "past", q: MARK, agent: null, by: null, from: null, to: null, bookedFrom: null, bookedTo: null, page: 1, sort: "start", dir: null };
 
 test.describe.configure({ mode: "serial" });
 
@@ -33,24 +34,39 @@ test.afterAll(async () => {
   await admin().from("bookings").delete().like("customer_name", `${MARK}%`);
 });
 
-test("the staff meetings list shows one page at a time", async ({ page }) => {
+test("the staff meetings list pages and filters in place, keeps them on the way back from a meeting and forgets them on reload", async ({ page }) => {
   await login(page, COORDINATOR);
-  await page.goto(`/admin?range=past&q=${encodeURIComponent(MARK)}`);
+  await page.goto("/admin");
+  await page.getByRole("tab", { name: /עברו/ }).click();
+  await page.getByPlaceholder("שם לקוח/ה או מספר ליד").fill(MARK);
   const rows = page.locator("tbody tr", { hasText: MARK });
   await expect(rows).toHaveCount(50);
   await page.getByRole("navigation", { name: "מעבר בין עמודים" }).getByRole("button").last().click();
   await expect(rows).toHaveCount(10);
-  await expect(page).toHaveURL(/page=2/);
-  await page.goto(`/admin?range=past&q=${encodeURIComponent(MARK)}&sort=customer&dir=desc`);
-  await expect(rows.first()).toContainText(`${MARK} 59`);
+  await expect(page).toHaveURL(/\/admin$/);
+  await rows.first().click();
+  await expect(page).toHaveURL(/\/admin\/bookings\//);
+  await page.goBack();
+  await expect(page.getByPlaceholder("שם לקוח/ה או מספר ליד")).toHaveValue(MARK);
+  await expect(rows).toHaveCount(10);
+  await page.reload();
+  await expect(page.getByPlaceholder("שם לקוח/ה או מספר ליד")).toHaveValue("");
 });
 
-test("the staff meetings list filters by who booked", async ({ page }) => {
+test("the staff meetings list filters by who booked, booking date and meeting date", async ({ page }) => {
   const { data: profile } = await admin().from("profiles").select("id").eq("email", COORDINATOR).single();
   await admin().from("bookings").update({ booked_by: profile!.id }).eq("customer_name", `${MARK} 07`);
+  await admin().from("bookings").update({ created_at: "2025-01-05T10:00:00Z" }).eq("customer_name", `${MARK} 11`);
   await login(page, COORDINATOR);
-  await page.goto(`/admin?range=past&q=${encodeURIComponent(MARK)}&by=${profile!.id}`);
-  await expect(page.locator("tbody tr", { hasText: MARK })).toHaveCount(1);
+  const names = async (changes: Record<string, unknown>) => {
+    const response = await postJson(page, "/api/app/bookings/list", { ...LIST, ...changes });
+    expect(response.status()).toBe(200);
+    return ((await response.json()).rows as { customer_name: string }[]).map((row) => row.customer_name);
+  };
+  expect(await names({ by: profile!.id })).toEqual([`${MARK} 07`]);
+  expect(await names({ bookedFrom: "2025-01-05", bookedTo: "2025-01-05" })).toEqual([`${MARK} 11`]);
+  expect(await names({ from: "2025-01-03", to: "2025-01-03" })).toEqual([`${MARK} 02`]);
+  expect(await names({ sort: "customer", dir: "desc" })).toContain(`${MARK} 59`);
 });
 
 test("the agent's past tab shows one page at a time", async ({ page }) => {
