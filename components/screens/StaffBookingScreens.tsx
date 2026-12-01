@@ -165,7 +165,7 @@ export function BookingsScreen({ initial, agentOptions, staffOptions }: Bookings
       width: 90,
       render: (row: Row) => (row.remote ? <TeamsLink url={row.raw.teams_join_url} state={teamsState(row.raw)} variant="compact" /> : <span style={{ display: "block", color: "var(--text-placeholder)" }}>—</span>),
     },
-    { key: "bookedAt", title: "תאריך תיאום", nowrap: true, width: 100, render: (row: Row) => <span dir="ltr" style={{ fontVariantNumeric: "tabular-nums" }}>{row.bookedAt}</span> },
+    { key: "bookedAt", title: "תאריך תיאום", sortable: true, nowrap: true, width: 100, render: (row: Row) => <span dir="ltr" style={{ fontVariantNumeric: "tabular-nums" }}>{row.bookedAt}</span> },
     {
       key: "status",
       title: "סטטוס",
@@ -177,7 +177,7 @@ export function BookingsScreen({ initial, agentOptions, staffOptions }: Bookings
         </Badge>
       ),
     },
-    { key: "bookedBy", title: 'נקבעה ע"י', nowrap: true, width: 100 },
+    { key: "bookedBy", title: 'נקבעה ע"י', sortable: true, nowrap: true, width: 100 },
   ];
 
   const go = (id: string) => router.push(`/admin/bookings/${id}`);

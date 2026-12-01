@@ -13,6 +13,7 @@ import type { CalendarBlock, CalendarDay } from "@/lib/booking/calendar-view";
 import { api, ApiFailure } from "@/lib/client/api";
 import { dotted, isoDate, localDate } from "@/lib/client/format";
 import { useCommonVM } from "@/lib/client/hooks";
+import { useTableSort } from "@/lib/client/sort";
 import { AgentLinkManage } from "./AgentLinkParts";
 import { overrideRows, useHoursEditor, useOverrideEditor, type HolidayRow, type HourRow, type OverrideRow } from "./scheduleEditors";
 
@@ -61,6 +62,17 @@ const DisconnectedBadge = () => (
   </Badge>
 );
 
+const numeric = (value: string) => (/^\d/.test(value) ? parseFloat(value) : null);
+
+const AGENT_SORT: Record<string, (row: AgentRow) => string | number | null> = {
+  name: (row) => row.name,
+  light: (row) => ["green", "amber", "red"].indexOf(row.light),
+  block: (row) => row.blockDate?.split(".").reverse().join("-") ?? null,
+  daily: (row) => numeric(row.daily),
+  monthly: (row) => numeric(row.monthly),
+  weight: (row) => numeric(row.weight),
+};
+
 export function AgentsScreen({ rows, specializations }: { rows: AgentRow[]; specializations: { value: string; label: string }[] }) {
   const router = useRouter();
   const common = useCommonVM();
@@ -68,7 +80,8 @@ export function AgentsScreen({ rows, specializations }: { rows: AgentRow[]; spec
   const [spec, setSpec] = useState("");
   const [filters, setFilters] = useState(false);
   const term = search.trim().toLowerCase();
-  const filtered = rows.filter((row) => (!term || row.name.toLowerCase().includes(term) || row.email.includes(term)) && (!spec || !row.excludedFor.includes(spec)));
+  const sort = useTableSort<AgentRow>("name", AGENT_SORT);
+  const filtered = sort.apply(rows.filter((row) => (!term || row.name.toLowerCase().includes(term) || row.email.includes(term)) && (!spec || !row.excludedFor.includes(spec))));
   const go = (row: AgentRow) => router.push(`/admin/agents/${row.id}`);
   return (
     <AgentsView
@@ -97,13 +110,16 @@ export function AgentsScreen({ rows, specializations }: { rows: AgentRow[]; spec
             ),
           },
           { key: "email", title: "מייל", ltr: true, align: "center", nowrap: true, width: 1 },
-          { key: "light", title: "רמזור", align: "center", nowrap: true, width: 1, render: (row: AgentRow) => <Light color={row.light} /> },
-          { key: "block", title: "חסימה", align: "center", nowrap: true, width: 1, render: (row: AgentRow) => <BlockCell row={row} /> },
-          { key: "daily", title: "מגבלה יומית", ltr: true, align: "center", nowrap: true, width: 1 },
-          { key: "monthly", title: "מגבלה חודשית", ltr: true, align: "center", nowrap: true, width: 1 },
-          { key: "weight", title: "משקל", ltr: true, align: "center", nowrap: true, width: 1 },
+          { key: "light", title: "רמזור", sortable: true, align: "center", nowrap: true, width: 1, render: (row: AgentRow) => <Light color={row.light} /> },
+          { key: "block", title: "חסימה", sortable: true, align: "center", nowrap: true, width: 1, render: (row: AgentRow) => <BlockCell row={row} /> },
+          { key: "daily", title: "מגבלה יומית", sortable: true, ltr: true, align: "center", nowrap: true, width: 1 },
+          { key: "monthly", title: "מגבלה חודשית", sortable: true, ltr: true, align: "center", nowrap: true, width: 1 },
+          { key: "weight", title: "משקל", sortable: true, ltr: true, align: "center", nowrap: true, width: 1 },
         ],
         agentRows: filtered,
+        agentSortKey: sort.sortKey,
+        agentSortDir: sort.sortDir,
+        onAgentSort: sort.onSort,
         goAgentRow: go,
         agentCards: filtered.map((row) => ({
           ...row,

@@ -68,6 +68,7 @@ test("the staff meetings list filters by who booked, booking date and meeting da
   expect(await names({ bookedFrom: "2025-01-05", bookedTo: "2025-01-05" })).toEqual([`${MARK} 11`]);
   expect(await names({ from: "2025-01-03", to: "2025-01-03" })).toEqual([`${MARK} 02`]);
   expect(await names({ sort: "customer", dir: "desc" })).toContain(`${MARK} 59`);
+  expect((await names({ sort: "bookedAt", dir: "asc" }))[0]).toBe(`${MARK} 11`);
 });
 
 test("the agent's past tab shows one page at a time", async ({ page }) => {

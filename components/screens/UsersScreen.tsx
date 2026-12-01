@@ -11,6 +11,7 @@ import { UsersView } from "@/components/views/staff/UsersView";
 import { useToast } from "@/components/shell/ToastProvider";
 import { api, ApiFailure } from "@/lib/client/api";
 import { useCommonVM } from "@/lib/client/hooks";
+import { useTableSort } from "@/lib/client/sort";
 import type { AccountStatus, UserRow } from "@/lib/auth/accounts";
 
 const STATUS: Record<AccountStatus, [string, string | undefined, string]> = {
@@ -39,6 +40,7 @@ export function UsersScreen({ rows }: { rows: UserRow[] }) {
   const [renameName, setRenameName] = useState("");
   const [renameError, setRenameError] = useState("");
   const [busy, setBusy] = useState(false);
+  const sort = useTableSort<UserRow>("name", { name: (user) => user.name, role: (user) => ROLE_LABEL[user.kind], st: (user) => STATUS[user.status][2] });
 
   async function send(user: UserRow) {
     try {
@@ -127,9 +129,9 @@ export function UsersScreen({ rows }: { rows: UserRow[] }) {
 
   const term = search.trim();
   const matching = rows.filter((user) => (!term || user.name.includes(term)) && (!statusFilter || user.status === statusFilter));
-  const filtered = matching
-    .filter((user) => tab === "all" || (tab === "agents" ? user.kind === "agent" : user.kind !== "agent"))
-    .sort((a, b) => a.name.localeCompare(b.name, "he"));
+  const filtered = sort.apply(
+    matching.filter((user) => tab === "all" || (tab === "agents" ? user.kind === "agent" : user.kind !== "agent")).sort((a, b) => a.name.localeCompare(b.name, "he")),
+  );
   const userRows = filtered.map((user) => ({
     ...user,
     role: ROLE_LABEL[user.kind],
@@ -168,11 +170,14 @@ export function UsersScreen({ rows }: { rows: UserRow[] }) {
     usersTableOn: userRows.length > 0,
     usersCardsOn: userRows.length > 0,
     userRows,
+    userSortKey: sort.sortKey,
+    userSortDir: sort.sortDir,
+    onUserSort: sort.onSort,
     userColumns: [
-      { align: "center", key: "name", title: "שם", nowrap: true },
-      { align: "center", key: "role", title: "תפקיד", nowrap: true },
+      { align: "center", key: "name", title: "שם", sortable: true, nowrap: true },
+      { align: "center", key: "role", title: "תפקיד", sortable: true, nowrap: true },
       { align: "center", key: "email", title: "מייל", nowrap: true, render: (row: UserRow) => <span dir="ltr">{row.email}</span> },
-      { align: "center", key: "st", title: "סטטוס", nowrap: true, render: (row: { badge: unknown }) => row.badge },
+      { align: "center", key: "st", title: "סטטוס", sortable: true, nowrap: true, render: (row: { badge: unknown }) => row.badge },
       { align: "end", key: "actions", title: "", nowrap: true, render: (row: { actions: unknown }) => row.actions },
     ],
     addCoordOpen: addOpen,

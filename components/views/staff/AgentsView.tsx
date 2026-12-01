@@ -38,7 +38,7 @@ export function AgentsView({ v }: { v: VM }) {
           <div className="hti-cqt">
             <Card padding="none">
               <div style={css(v.tableScroll)} className="hti-xscroll">
-                <Table columns={v.agentColumns} rows={v.agentRows} rowKey="id" onRowClick={v.goAgentRow} emptyText="לא נמצאו סוכנים" />
+                <Table columns={v.agentColumns} rows={v.agentRows} rowKey="id" onRowClick={v.goAgentRow} sortKey={v.agentSortKey} sortDir={v.agentSortDir} onSort={v.onAgentSort} emptyText="לא נמצאו סוכנים" />
               </div>
             </Card>
           </div>

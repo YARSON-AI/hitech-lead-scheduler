@@ -67,7 +67,7 @@ export function UsersView({ v }: { v: VM }) {
               <div className="hti-cqt">
                 <Card padding="none">
                   <div style={css(v.tableScroll)} className="hti-xscroll">
-                    <Table columns={v.userColumns} rows={v.userRows} rowKey="id" />
+                    <Table columns={v.userColumns} rows={v.userRows} rowKey="id" sortKey={v.userSortKey} sortDir={v.userSortDir} onSort={v.onUserSort} />
                   </div>
                 </Card>
               </div>

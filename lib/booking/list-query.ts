@@ -13,7 +13,7 @@ export const listSchema = z.strictObject({
   bookedFrom: day,
   bookedTo: day,
   page: z.number().int().min(1).max(100000),
-  sort: z.enum(["start", "customer", "agent"]),
+  sort: z.enum(["start", "customer", "agent", "bookedAt", "bookedBy"]),
   dir: z.enum(["asc", "desc"]).nullable(),
 });
 

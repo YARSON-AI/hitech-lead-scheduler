@@ -5,7 +5,7 @@ import { rowsFor } from "@/lib/booking/paging";
 import { addDays, fromWall } from "@/lib/engine/time";
 import { serverClient } from "@/lib/supabase/server";
 
-const SORT = { start: "start_at", customer: "customer_name", agent: "agent_name" } as const;
+const SORT = { start: "start_at", customer: "customer_name", agent: "agent_name", bookedAt: "created_at", bookedBy: "booked_by_name" } as const;
 
 const clean = (value: string) => value.replace(/[,()%*"\\]/g, " ").trim();
 
@@ -35,7 +35,7 @@ export async function listBookings(input: ListQuery): Promise<ListResult> {
   if (input.range === "past") query = query.lt("end_at", now);
 
   const [{ data, count: total, error }, upcoming, past, cancelled] = await Promise.all([
-    query.order(SORT[input.sort], { ascending: dir === "asc" }).order("id").range(...rowsFor(input.page)),
+    query.order(SORT[input.sort], { ascending: dir === "asc", nullsFirst: false }).order("id").range(...rowsFor(input.page)),
     count((base) => base.eq("status", "confirmed").gte("end_at", now)),
     count((base) => base.eq("status", "confirmed").lt("end_at", now)),
     count((base) => base.eq("status", "cancelled")),
