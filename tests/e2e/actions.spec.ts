@@ -272,6 +272,19 @@ test("an event over several days shows on every day it covers", async ({ page })
   }
 });
 
+test("a failed email-move alert opens the agent's page", async ({ page }) => {
+  await admin().from("alerts").insert({ kind: "handoff_failed", agent_email: `tamar@${D}`, agent_name: "תמר" });
+  try {
+    await loginManager(page);
+    await page.goto("/admin/alerts");
+    const card = page.locator("div", { hasText: "תמר" }).filter({ has: page.getByRole("button") }).last();
+    await card.getByRole("button").first().click();
+    await page.waitForURL("**/admin/agents/recAgent008");
+  } finally {
+    await admin().from("alerts").delete().eq("kind", "handoff_failed").eq("agent_email", `tamar@${D}`);
+  }
+});
+
 test("changing an agent's email disconnects the calendar and moves the meetings once it connects", async ({ page, request }) => {
   await loginManager(page);
   const agentId = "recAgent003";

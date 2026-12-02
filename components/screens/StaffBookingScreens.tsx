@@ -611,6 +611,15 @@ export function AlertsScreen({ alerts }: { alerts: AlertItem[] }) {
               action: "פתיחת הפגישה",
               actionIcon: "search",
             }
+          : alert.kind === "handoff_failed"
+            ? {
+                sev: "urgent" as const,
+                icon: "alert-circle",
+                title: "העברת הפגישות למייל החדש נכשלה",
+                detail: `אחרי שינוי המייל של ${alert.agentName}, הפגישות העתידיות לא הועברו ליומן החדש ונשארו ביומן הקודם. יש לפנות לתמיכה הטכנית.`,
+                action: "פתיחת הסוכן/ת",
+                actionIcon: "search",
+              }
           : alert.kind === "event_deleted"
             ? {
                 sev: "urgent" as const,
@@ -642,6 +651,8 @@ export function AlertsScreen({ alerts }: { alerts: AlertItem[] }) {
           } catch (failure) {
             toast("השליחה נכשלה", failure instanceof ApiFailure ? failure.message : undefined, "error");
           }
+        } else if (alert.kind === "handoff_failed" && alert.agentId) {
+          router.push(`/admin/agents/${alert.agentId}`);
         } else if (alert.bookingId) {
           router.push(`/admin/bookings/${alert.bookingId}`);
         }
