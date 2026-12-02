@@ -22,7 +22,7 @@ export interface CalendarDay {
   date: string;
   weekday: number;
   isToday: boolean;
-  allDay: { kind: "blocked" | "holiday" | "quota"; label: string } | null;
+  allDay: { kind: "blocked" | "holiday" | "busy" | "quota"; label: string } | null;
   blocks: CalendarBlock[];
 }
 
@@ -77,13 +77,19 @@ export async function agentCalendar(agentId: string, from: string, days: number)
     const wholeBlock = overrideBlocks.some(([start, end]) => start === 0 && end === 1440);
     const note = loaded.overrides.find((row) => row.date === date && row.kind === "block" && !row.startTime);
     const quotaFull = verdicts.some((verdict) => verdict.reason === "quota");
+    const dayStart = fromWall(date, "00:00").getTime();
+    const dayEnd = fromWall(addDays(date, 1), "00:00").getTime();
+    const dayBusy = loaded.busy.filter((busy) => !(busy.id && bookingIds.has(busy.id)) && busy.start < dayEnd && busy.end > dayStart);
+    const busyAllDay = dayBusy.some((busy) => busy.start <= dayStart && busy.end >= dayEnd);
     const allDay: CalendarDay["allDay"] = holiday && !holiday.blocked_from
       ? { kind: "holiday", label: holiday.name }
       : wholeBlock
         ? { kind: "blocked", label: "חסום" + (note ? "" : "") }
-        : quotaFull
-          ? { kind: "quota", label: "מכסה יומית מלאה" }
-          : null;
+        : busyAllDay
+          ? { kind: "busy", label: "עסוק" }
+          : quotaFull
+            ? { kind: "quota", label: "מכסה יומית מלאה" }
+            : null;
 
     const blocks: CalendarBlock[] = [];
     const step = context.settings.intervalMin;
@@ -120,10 +126,14 @@ export async function agentCalendar(agentId: string, from: string, days: number)
     if (last && wallMinutes(last.start) + step < 1440 && blocks.length && blocks[blocks.length - 1].kind === "off") blocks[blocks.length - 1].end = 1440;
 
     const { bufferBeforeMin, bufferAfterMin } = context.settings;
-    const zones = loaded.busy
-      .filter((busy) => toWall(new Date(busy.start)).date === date)
-      .map((busy) => [Math.max(0, wallMinutes(busy.start) - bufferBeforeMin), Math.min(1440, Math.max(wallMinutes(busy.start) + 15, wallMinutes(busy.end)) + bufferAfterMin)])
-      .sort((a, b) => a[0] - b[0]);
+    const minutesInDay = (instant: number) => (instant <= dayStart ? 0 : instant >= dayEnd ? 1440 : wallMinutes(instant));
+    const visibleEnd = (busy: { start: number; end: number }) => Math.max(busy.start + 15 * 60000, busy.end);
+    const zones = busyAllDay
+      ? []
+      : loaded.busy
+          .filter((busy) => busy.start - bufferBeforeMin * 60000 < dayEnd && visibleEnd(busy) + bufferAfterMin * 60000 > dayStart)
+          .map((busy) => [minutesInDay(busy.start - bufferBeforeMin * 60000), minutesInDay(visibleEnd(busy) + bufferAfterMin * 60000)])
+          .sort((a, b) => a[0] - b[0]);
     const merged: number[][] = [];
     for (const zone of zones) {
       const previous = merged[merged.length - 1];
@@ -132,11 +142,9 @@ export async function agentCalendar(agentId: string, from: string, days: number)
     }
     for (const [start, end] of merged) blocks.push({ kind: "buffer", start, end, label: "", time: "", title: REASON_TEXT.buffer });
 
-    for (const busy of loaded.busy) {
-      if (toWall(new Date(busy.start)).date !== date) continue;
-      if (busy.id && bookingIds.has(busy.id)) continue;
-      const start = wallMinutes(busy.start);
-      const end = Math.max(start + 15, wallMinutes(busy.end));
+    for (const busy of busyAllDay ? [] : dayBusy) {
+      const start = minutesInDay(busy.start);
+      const end = Math.min(1440, Math.max(start + 15, minutesInDay(busy.end)));
       blocks.push({ kind: "busy", start, end, label: "עסוק", time: minutesToTime(start), title: REASON_TEXT.busy });
     }
 

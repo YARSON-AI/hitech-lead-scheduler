@@ -71,11 +71,11 @@ export interface N8n {
   spouseAgent(leadId: string): Promise<{ agentEmail: string } | null>;
   readCalendars(agentEmails: string[], from: string, to: string): Promise<AgentCalendar[]>;
   bookingCreated(payload: BookingPayload & { notes?: string; bookedByName?: string }): Promise<CreatedEvent>;
-  bookingRescheduled(payload: BookingPayload & { previousStart: string }): Promise<{ surenseMeetingId?: string }>;
+  bookingRescheduled(payload: BookingPayload & { previousStart: string }): Promise<{ surenseMeetingId?: string; outlookEventId?: string; teamsJoinUrl?: string }>;
   bookingCancelled(payload: BookingPayload & { cancelledBy: CancelledBy; cancelledByName: string; tag: string; reason?: string }): Promise<void>;
   bookingTransferred(payload: BookingPayload & { previousAgentEmail: string; previousOutlookEventId?: string }): Promise<CreatedEvent>;
   directBookingCreated(payload: BookingPayload): Promise<DirectEvent>;
-  directBookingRescheduled(payload: BookingPayload & { previousStart: string }): Promise<void>;
+  directBookingRescheduled(payload: BookingPayload & { previousStart: string }): Promise<{ outlookEventId?: string; teamsJoinUrl?: string }>;
   directBookingCancelled(payload: BookingPayload): Promise<void>;
   customerEmailChanged(payload: BookingPayload & { which: "primary" | "additional"; previousEmail?: string }): Promise<void>;
   agentEmailChanged(payload: { previousEmail: string; newEmail: string; agentName: string }): Promise<void>;

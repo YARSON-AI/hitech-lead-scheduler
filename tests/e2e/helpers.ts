@@ -17,7 +17,7 @@ assertSafeEnvironment({ NEXT_PUBLIC_SUPABASE_URL: url });
 export const PASSWORD = envValue("SEED_PASSWORD");
 export const D = "example.test";
 export const ORIGIN = process.env.E2E_BASE_URL ?? "http://localhost:3000";
-export const MANAGER = `manager@${D}`;
+export const MANAGER = `e2e-manager@${D}`;
 export const COORDINATOR = `coordinator@${D}`;
 export const AGENT = `daniel@${D}`;
 export const OTHER_AGENT = `michal@${D}`;

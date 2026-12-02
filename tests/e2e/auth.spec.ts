@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { admin, AGENT, COORDINATOR, D, fillLogin, login, loginManager, MANAGER, PASSWORD, postJson, linkInOutbox, removeUser, userByEmail, waitForLink } from "./helpers";
 
-const NEW_AGENT = `neta@${D}`;
+const NEW_AGENT = `omer@${D}`;
 const NEW_COORD = `e2e-coord@${D}`;
 const NEW_PASSWORD = "NewPassword1x";
 

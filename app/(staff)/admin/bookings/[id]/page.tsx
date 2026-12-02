@@ -6,7 +6,7 @@ import type { BookingEvent, BookingRow } from "@/lib/booking/types";
 import { serverClient } from "@/lib/supabase/server";
 
 export default async function BookingPage({ params }: { params: Promise<{ id: string }> }) {
-  await requirePage(STAFF);
+  const actor = await requirePage(STAFF);
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const supabase = await serverClient();
@@ -15,5 +15,5 @@ export default async function BookingPage({ params }: { params: Promise<{ id: st
     supabase.from("booking_events").select("*").eq("booking_id", id).order("created_at"),
   ]);
   if (!data) notFound();
-  return <BookingDetailScreen booking={data as BookingRow} events={(events ?? []) as BookingEvent[]} />;
+  return <BookingDetailScreen booking={data as BookingRow} events={(events ?? []) as BookingEvent[]} isManager={actor.role === "manager"} />;
 }

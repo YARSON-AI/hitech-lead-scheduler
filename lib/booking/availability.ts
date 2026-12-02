@@ -66,6 +66,40 @@ async function trackConnections(calendars: { agentEmail: string; readable: boole
   }
 }
 
+const RECENT_CHANGE_MS = 10 * 60000;
+
+type KnownBooking = { id: string; agent_email: string; start_at: string; outlook_event_id: string | null; updated_at: string };
+
+async function flagDeletedEvents(roster: RosterAgent[], calendars: Map<string, AgentCalendar>, bookings: KnownBooking[], from: string, to: string): Promise<void> {
+  const now = Date.now();
+  const windowStart = fromWall(from, "00:00").getTime();
+  const windowEnd = fromWall(addDays(to, 1), "00:00").getTime();
+  const missing = bookings.filter((row) => {
+    const calendar = calendars.get(row.agent_email);
+    const start = new Date(row.start_at).getTime();
+    return (
+      calendar?.readable &&
+      row.outlook_event_id &&
+      start > now &&
+      start >= windowStart &&
+      start < windowEnd &&
+      now - new Date(row.updated_at).getTime() > RECENT_CHANGE_MS &&
+      !calendar.events.some((event) => event.eventId === row.outlook_event_id)
+    );
+  });
+  if (missing.length === 0) return;
+  const db = adminClient();
+  const { data: raised } = await db.from("alerts").select("booking_id, created_at").eq("kind", "event_deleted").in("booking_id", missing.map((row) => row.id));
+  const names = new Map(roster.map((agent) => [agent.email, agent.name]));
+  for (const row of missing) {
+    const already = (raised ?? []).some((alert) => alert.booking_id === row.id && new Date(alert.created_at) >= new Date(row.updated_at));
+    if (already) continue;
+    traceStep("event deleted", { bookingId: row.id });
+    const { error } = await db.from("alerts").insert({ kind: "event_deleted", agent_email: row.agent_email, agent_name: names.get(row.agent_email), booking_id: row.id });
+    if (error && error.code !== "23505") traceStep("alert_failed", { kind: "event_deleted" });
+  }
+}
+
 export async function loadAgents(roster: RosterAgent[], from: string, to: string): Promise<AgentAvailability[]> {
   if (roster.length === 0) return [];
   const db = adminClient();
@@ -84,13 +118,14 @@ export async function loadAgents(roster: RosterAgent[], from: string, to: string
     db.from("date_overrides").select("agent_email, date, kind, start_time, end_time").in("agent_email", emails).gte("date", from).lte("date", to),
     db
       .from("bookings")
-      .select("id, agent_email, start_at, end_at, outlook_event_id")
+      .select("id, agent_email, start_at, end_at, outlook_event_id, updated_at")
       .eq("status", "confirmed")
       .in("agent_email", emails)
       .lt("start_at", fromWall(addDays(to, 2), "00:00").toISOString())
       .gt("end_at", fromWall(addDays(from, -1), "00:00").toISOString()),
   ]);
   const byEmail = new Map(calendars.map((calendar) => [calendar.agentEmail, calendar]));
+  await flagDeletedEvents(roster, byEmail, bookings ?? [], from, to);
   return roster.map((agent): AgentAvailability => {
     const calendar = byEmail.get(agent.email);
     const own = (bookings ?? []).filter((row) => row.agent_email === agent.email);

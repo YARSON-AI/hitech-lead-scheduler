@@ -12,6 +12,8 @@ export interface StubState {
   disconnected: string[];
   failNext: string[];
   noTeamsLink: boolean;
+  deletedEvents: string[];
+  addedEvents: { agentEmail: string; start: string; end: string }[];
   manualAssignments: { bookedBy: string; agentName: string; at: string }[];
 }
 
@@ -21,6 +23,8 @@ const EMPTY: StubState = {
   disconnected: [],
   failNext: [],
   noTeamsLink: false,
+  deletedEvents: [],
+  addedEvents: [],
   manualAssignments: [],
 };
 

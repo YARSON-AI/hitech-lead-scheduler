@@ -106,6 +106,11 @@ export async function raiseAlert(kind: string, details: { agentEmail?: string; a
   if (error && error.code !== "23505") throw error;
 }
 
+export async function resolveAlerts(bookingId: string, kind: string): Promise<void> {
+  const { error } = await adminClient().from("alerts").update({ resolved_at: new Date().toISOString() }).eq("booking_id", bookingId).eq("kind", kind).is("resolved_at", null);
+  if (error) traceStep("alert_resolve_failed", { kind });
+}
+
 export async function agentByEmail(email: string): Promise<RosterAgent | null> {
   const roster = await airtable().listAgents();
   return roster.find((agent) => agent.email === email) ?? null;
@@ -114,6 +119,20 @@ export async function agentByEmail(email: string): Promise<RosterAgent | null> {
 export async function agentById(id: string): Promise<RosterAgent | null> {
   const roster = await airtable().listAgents();
   return roster.find((agent) => agent.id === id) ?? null;
+}
+
+export async function bookableAgents(roster?: RosterAgent[]): Promise<RosterAgent[]> {
+  const [agents, { data, error }] = await Promise.all([
+    roster ?? airtable().listAgents(),
+    adminClient().from("profiles").select("agent_email").eq("role", "agent").eq("status", "active"),
+  ]);
+  if (error) throw error;
+  const active = new Set((data ?? []).map((row) => row.agent_email));
+  return agents.filter((agent) => active.has(agent.email));
+}
+
+export async function bookableAgentById(id: string): Promise<RosterAgent | null> {
+  return (await bookableAgents()).find((agent) => agent.id === id) ?? null;
 }
 
 export interface Assignment {
@@ -135,13 +154,16 @@ export interface AssignmentInput {
 }
 
 export async function resolveAssignment(input: AssignmentInput): Promise<Assignment> {
-  const roster = input.roster ?? (await airtable().listAgents());
+  const roster = await bookableAgents(input.roster);
 
   if (input.mode === "spouse") {
     const spouseLead = await validateLead(input.spouseLeadNumber ?? "", input.reuseLeads);
     const found = await n8n().spouseAgent(spouseLead.id);
     if (!found) throw new ApiError(404, "spouse_agent_not_set", "לליד של בן/בת הזוג לא מוגדר סוכן מטפל בשורנס. יש לבדוק את הליד בשורנס.");
     const agent = roster.find((row) => row.email === found.agentEmail);
+    if (!agent && (input.roster ?? (await airtable().listAgents())).some((row) => row.email === found.agentEmail)) {
+      throw new ApiError(409, "spouse_agent_not_active", `הסוכן/ת של בן/בת הזוג (${found.agentEmail}) עדיין לא הגדיר/ה סיסמה במערכת, ולכן אי אפשר לתאם לו/ה פגישות.`);
+    }
     if (!agent) {
       throw new ApiError(
         404,

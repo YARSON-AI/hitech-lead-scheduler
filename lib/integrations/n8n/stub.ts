@@ -64,6 +64,11 @@ function created(payload: BookingPayload): CreatedEvent {
   };
 }
 
+function recreatedIfDeleted(payload: BookingPayload): { outlookEventId?: string; teamsJoinUrl?: string } {
+  if (!payload.outlookEventId || !readStubState().deletedEvents.includes(payload.outlookEventId)) return {};
+  return { outlookEventId: `stub-event-${crypto.randomUUID()}`, teamsJoinUrl: teamsLink(payload) };
+}
+
 function bumpMonthlyCount(agentEmail: string, delta: number): void {
   updateStubState((state) => {
     const original = Object.entries(state.emailChanges).find(([, current]) => current === agentEmail)?.[0] ?? agentEmail;
@@ -100,24 +105,32 @@ export const stubN8n: N8n = {
 
   async readCalendars(agentEmails, from, to) {
     if (shouldFail("readCalendars")) throw new IntegrationError("readCalendars");
-    const disconnected = new Set(readStubState().disconnected);
+    const { disconnected: off, deletedEvents, addedEvents } = readStubState();
+    const disconnected = new Set(off);
+    const deleted = new Set(deletedEvents);
     const { data } = await adminClient()
       .from("bookings")
-      .select("agent_email, start_at")
+      .select("agent_email, start_at, end_at, source, outlook_event_id")
       .eq("status", "confirmed")
-      .neq("source", "agent_link")
       .in("agent_email", agentEmails)
       .gte("start_at", fromWall(from, "00:00").toISOString())
       .lte("start_at", fromWall(addDays(to, 1), "00:00").toISOString());
     return agentEmails.map((agentEmail): AgentCalendar => {
       if (disconnected.has(agentEmail)) return { agentEmail, readable: false, events: [], meetingsPerDay: {} };
       const meetingsPerDay: Record<string, number> = {};
-      for (const row of data ?? []) {
-        if (row.agent_email !== agentEmail) continue;
+      const own = (data ?? []).filter((row) => row.agent_email === agentEmail);
+      const placed = own
+        .filter((row) => row.outlook_event_id && !deleted.has(row.outlook_event_id))
+        .map((row): CalendarEvent => ({ eventId: row.outlook_event_id, start: row.start_at, end: row.end_at, showAs: "busy" }));
+      for (const row of own) {
+        if (row.source === "agent_link") continue;
         const date = toWall(new Date(row.start_at)).date;
         meetingsPerDay[date] = (meetingsPerDay[date] ?? 0) + 1;
       }
-      return { agentEmail, readable: true, events: fixtureEvents(agentEmail, from, to), meetingsPerDay };
+      const added = addedEvents
+        .filter((event) => event.agentEmail === agentEmail)
+        .map((event, index): CalendarEvent => ({ eventId: `stub-added-${index}`, start: event.start, end: event.end, showAs: "busy" }));
+      return { agentEmail, readable: true, events: [...fixtureEvents(agentEmail, from, to), ...placed, ...added], meetingsPerDay };
     });
   },
 
@@ -129,7 +142,7 @@ export const stubN8n: N8n = {
 
   async bookingRescheduled(payload) {
     send("booking.rescheduled", payload);
-    return {};
+    return recreatedIfDeleted(payload);
   },
 
   async bookingCancelled(payload) {
@@ -155,6 +168,7 @@ export const stubN8n: N8n = {
 
   async directBookingRescheduled(payload) {
     send("direct.rescheduled", payload);
+    return recreatedIfDeleted(payload);
   },
 
   async directBookingCancelled(payload) {

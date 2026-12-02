@@ -255,6 +255,23 @@ test("the calendar view explains slots to managers only, without titles", async 
   expect((await page.request.get(`/api/app/agents/recAgent001/calendar?from=${today}&days=7`)).status()).toBe(403);
 });
 
+test("an event over several days shows on every day it covers", async ({ page }) => {
+  await loginManager(page);
+  const from = "2031-03-02";
+  await postJson(page, "/api/app/public/dev-stub", { addEvent: { agentEmail: `michal@${D}`, start: "2031-03-03T10:00:00+02:00", end: "2031-03-06T00:00:00+02:00" } });
+  try {
+    const { days } = await (await page.request.get(`/api/app/agents/recAgent002/calendar?from=${from}&days=5`)).json();
+    const byDate = Object.fromEntries(days.map((day: { date: string }) => [day.date, day]));
+    const busyBlocks = (date: string) => byDate[date].blocks.filter((block: { kind: string }) => block.kind === "busy");
+    expect(busyBlocks("2031-03-03").some((block: { start: number; end: number }) => block.start === 600 && block.end === 1440)).toBe(true);
+    expect(byDate["2031-03-04"].allDay?.kind).toBe("busy");
+    expect(byDate["2031-03-05"].allDay?.kind).toBe("busy");
+    expect(byDate["2031-03-06"].allDay?.kind).not.toBe("busy");
+  } finally {
+    await postJson(page, "/api/app/public/dev-stub", { clearAddedEvents: true });
+  }
+});
+
 test("changing an agent's email disconnects the calendar and moves the meetings once it connects", async ({ page, request }) => {
   await loginManager(page);
   const agentId = "recAgent003";
@@ -299,6 +316,29 @@ test("a manager can pick a working-hours time on an agent's page", async ({ page
   await expect(start).toHaveText(next);
 });
 
+test("a meeting deleted from the agent's calendar raises a manager alert and moving it creates it again", async ({ page }) => {
+  await login(page, COORDINATOR);
+  const id = await bookManual(page, "10016");
+  const before = await row(id);
+  await admin().from("bookings").update({ updated_at: new Date(Date.now() - 3600000).toISOString() }).eq("id", id);
+  await postJson(page, "/api/app/public/dev-stub", { deleteEvent: before.outlook_event_id });
+
+  const { slots } = await (await postJson(page, `/api/app/bookings/${id}/slots`, {})).json();
+  const open = async () => (await admin().from("alerts").select("id").eq("booking_id", id).eq("kind", "event_deleted").is("resolved_at", null)).data ?? [];
+  expect(await open()).toHaveLength(1);
+
+  const wall = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(new Date(before.start_at));
+  const part = (type: string) => wall.find((item) => item.type === type)!.value;
+  const same = { date: `${part("year")}-${part("month")}-${part("day")}`, time: `${part("hour")}:${part("minute")}` };
+  expect(slots[same.date]).toContain(same.time);
+  expect((await postJson(page, `/api/app/bookings/${id}/reschedule`, { ...same, forced: false })).status()).toBe(200);
+  const after = await row(id);
+  expect(after.start_at).toBe(before.start_at);
+  expect(after.outlook_event_id).not.toBe(before.outlook_event_id);
+  expect(after.teams_join_url).toBeTruthy();
+  expect(await open()).toHaveLength(0);
+});
+
 test("a coordinator can change and cancel a meeting another coordinator booked", async ({ page }) => {
   const second = `e2e-second-coordinator@${D}`;
   await removeUser(second);
@@ -314,7 +354,8 @@ test("a coordinator can change and cancel a meeting another coordinator booked",
   const { slots } = await (await postJson(page, `/api/app/bookings/${id}/slots`, {})).json();
   const date = Object.keys(slots).sort().pop()!;
   expect((await postJson(page, `/api/app/bookings/${id}/reschedule`, { date, time: slots[date][0], forced: false })).status()).toBe(200);
-  expect((await postJson(page, `/api/app/bookings/${id}/cancel`, { cancelledBy: "coordinator", reason: "e2e" })).status()).toBe(200);
+  expect((await postJson(page, `/api/app/bookings/${id}/cancel`, { cancelledBy: "coordinator", reason: "e2e" })).status()).toBe(403);
+  expect((await postJson(page, `/api/app/bookings/${id}/cancel`, { cancelledBy: "customer", reason: "e2e" })).status()).toBe(200);
   expect((await row(id)).status).toBe("cancelled");
   const { data: events } = await admin().from("booking_events").select("action, actor_user").eq("booking_id", id);
   const actors = new Set((events ?? []).map((event) => event.actor_user));

@@ -191,6 +191,14 @@ test("a modified request cannot bend the rules", async ({ page }) => {
   expect((await postJson(page, "/api/app/bookings", { ...base, mode: "manual", agentId: "recAgent012", forced: false })).status()).toBe(409);
 });
 
+test("an agent who has not set a password gets no meetings", async ({ page }) => {
+  const invited = "recAgent005";
+  const { agents } = await (await page.request.get("/api/app/agents/options")).json();
+  expect(agents.some((agent: { value: string }) => agent.value === invited)).toBe(false);
+  expect((await postJson(page, "/api/app/slots", { mode: "manual", agentId: invited, leadNumber: "10020" })).status()).toBe(400);
+  expect((await postJson(page, "/api/app/bookings", { mode: "manual", agentId: invited, leadNumber: "10020", date: "2031-01-05", time: "10:00", forced: true })).status()).toBe(400);
+});
+
 test("the whole flow works on a phone", async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 390, height: 800 }, locale: "he-IL", timezoneId: "Asia/Jerusalem" });
   const phone = await context.newPage();

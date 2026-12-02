@@ -3,12 +3,12 @@ import type { Actor } from "@/lib/auth/types";
 import { addDays, toWall, todayInJerusalem } from "@/lib/engine/time";
 import { verdictAt } from "@/lib/engine/availability";
 import { ApiError, forbidden, notFound } from "@/lib/http/route";
-import { airtable, type RosterAgent } from "@/lib/integrations/airtable";
+import type { RosterAgent } from "@/lib/integrations/airtable";
 import { CANCEL_TAGS, n8n, type CancelledBy } from "@/lib/integrations/n8n";
 import { adminClient } from "@/lib/supabase/admin";
 import { traceIds, traceStep } from "@/lib/trace";
 import { agentFreeSlots, contextFor, loadAgents, loadSettings, type SlotQuery } from "./availability";
-import { agentByEmail, agentById, handoffFailed, raiseAlert, recordEvent, slotTaken, toPayload, type EventActor } from "./core";
+import { agentByEmail, bookableAgentById, bookableAgents, handoffFailed, raiseAlert, recordEvent, resolveAlerts, slotTaken, toPayload, type EventActor } from "./core";
 import type { BookingRow } from "./types";
 
 const user = (actor: Actor) => ({ kind: "user" as const, actor });
@@ -124,23 +124,27 @@ async function move(row: BookingRow, startIso: string, forced: boolean, by: Even
   const end = new Date(start.getTime() + settings.durationMin * 60000);
   const before = { start: row.start_at, end: row.end_at, forced: row.forced };
   let updated = await updateRow(id, { start_at: start.toISOString(), end_at: end.toISOString(), forced: forced || row.forced });
-  let replacedMeetingId: string | undefined;
+  let result: { surenseMeetingId?: string; outlookEventId?: string; teamsJoinUrl?: string };
   try {
     const payload = { ...(await toPayload(updated)), previousStart: row.start_at };
-    if (row.source === "agent_link") await n8n().directBookingRescheduled(payload);
-    else replacedMeetingId = (await n8n().bookingRescheduled(payload)).surenseMeetingId;
+    result = row.source === "agent_link" ? await n8n().directBookingRescheduled(payload) : await n8n().bookingRescheduled(payload);
   } catch {
     await updateRow(id, { start_at: before.start, end_at: before.end, forced: before.forced });
     throw handoffFailed();
   }
-  if (replacedMeetingId) updated = await updateRow(id, { surense_meeting_id: replacedMeetingId });
+  const replaced = {
+    ...(result.surenseMeetingId ? { surense_meeting_id: result.surenseMeetingId } : {}),
+    ...(result.outlookEventId ? { outlook_event_id: result.outlookEventId, teams_join_url: result.teamsJoinUrl ?? null } : {}),
+  };
+  if (Object.keys(replaced).length) updated = await updateRow(id, replaced);
+  if (result.outlookEventId) await resolveAlerts(id, "event_deleted");
   await recordEvent(by, id, "rescheduled", { before, after: { start: updated.start_at, end: updated.end_at } });
   if (forced) await recordEvent(by, id, "forced", { after: { start: updated.start_at } });
   return updated;
 }
 
 export async function cancel(actor: Actor, id: string, cancelledBy: CancelledBy, reason?: string): Promise<BookingRow> {
-  if (actor.role === "agent" && cancelledBy === "coordinator") throw forbidden();
+  if (actor.role !== "manager" && cancelledBy === "coordinator") throw forbidden();
   const row = await bookingFor(actor, id);
   if (row.status !== "confirmed") throw new ApiError(409, "not_active", "הפגישה כבר בוטלה");
   const updated = await updateRow(id, {
@@ -158,6 +162,7 @@ export async function cancel(actor: Actor, id: string, cancelledBy: CancelledBy,
     await updateRow(id, { status: "confirmed", cancelled_by: null, cancelled_by_user: null, cancelled_by_name: null, cancel_reason: null, cancelled_at: null });
     throw handoffFailed();
   }
+  await resolveAlerts(id, "event_deleted");
   await recordEvent(user(actor), id, "cancelled", { before: { status: "confirmed" }, after: { cancelled_by: cancelledBy, reason: reason || null } });
   return updated;
 }
@@ -186,7 +191,7 @@ export async function transferSlots(actor: Actor, id: string, agentId: string): 
   const row = await bookingFor(actor, id);
   refuseAgentLink(row);
   if (row.status !== "confirmed") throw new ApiError(409, "not_active", "הפגישה בוטלה");
-  const agent = await agentById(agentId);
+  const agent = await bookableAgentById(agentId);
   if (!agent) throw notFound();
   if (agent.email === row.agent_email) throw new ApiError(400, "same_agent", "זה הסוכן/ת הנוכחי/ת");
   const slots = await agentFreeSlots(agent, { profile: row.profile, ignoreQuota: row.profile === "spouse" });
@@ -225,6 +230,7 @@ async function moveOne(actor: Actor, row: BookingRow, agent: RosterAgent, start:
       surense_meeting_id: created.surenseMeetingId,
       teams_join_url: created.teamsJoinUrl ?? null,
     });
+    await resolveAlerts(row.id, "event_deleted");
     await recordEvent(user(actor), row.id, "transferred", {
       before: { agent: before.agent_name, start: before.start_at },
       after: { agent: agent.name, start: moved.start_at },
@@ -244,7 +250,7 @@ export async function transfer(actor: Actor, id: string, agentId: string, startI
   const row = await bookingFor(actor, id);
   refuseAgentLink(row);
   if (row.status !== "confirmed") throw new ApiError(409, "not_active", "הפגישה בוטלה");
-  const agent = await agentById(agentId);
+  const agent = await bookableAgentById(agentId);
   if (!agent) throw notFound();
   if (agent.email === row.agent_email) throw new ApiError(400, "same_agent", "זה הסוכן/ת הנוכחי/ת");
   const start = new Date(startIso);
@@ -266,6 +272,6 @@ export async function transfer(actor: Actor, id: string, agentId: string, startI
 }
 
 export async function transferOptions(row: BookingRow): Promise<{ value: string; label: string }[]> {
-  const roster = await airtable().listAgents();
+  const roster = await bookableAgents();
   return roster.filter((agent) => agent.email !== row.agent_email).map((agent) => ({ value: agent.id, label: agent.name })).sort((a, b) => a.label.localeCompare(b.label, "he"));
 }

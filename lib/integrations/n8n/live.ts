@@ -45,12 +45,12 @@ const RESULTS = {
   spouseAgent: z.object({ agentEmail: z.string().nullable() }),
   readCalendars: z.object({ calendars: z.array(calendar) }),
   bookingCreated: created,
-  bookingRescheduled: z.object({ surenseMeetingId: optionalText }),
+  bookingRescheduled: z.object({ surenseMeetingId: optionalText, outlookEventId: optionalText, teamsJoinUrl: optionalText }),
   bookingCancelled: nothing,
   bookingTransferred: created,
   customerEmailChanged: nothing,
   directBookingCreated: z.object({ outlookEventId: z.string(), teamsJoinUrl: optionalText }),
-  directBookingRescheduled: nothing,
+  directBookingRescheduled: z.object({ outlookEventId: optionalText, teamsJoinUrl: optionalText }),
   directBookingCancelled: nothing,
   agentEmailChanged: nothing,
   agentMeetingsMoved: z.object({ events: z.array(z.object({ outlookEventId: z.string(), teamsJoinUrl: optionalText })) }),
@@ -148,7 +148,7 @@ export const liveN8n: N8n = {
   },
 
   async directBookingRescheduled(payload) {
-    await call("directBookingRescheduled", payload);
+    return call("directBookingRescheduled", payload);
   },
 
   async directBookingCancelled(payload) {

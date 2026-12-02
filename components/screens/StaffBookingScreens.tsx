@@ -17,7 +17,7 @@ import { useToast } from "@/components/shell/ToastProvider";
 import { DEFAULT_LIST, type ListQuery, type ListResult } from "@/lib/booking/list-query";
 import type { BookingEvent, BookingRow } from "@/lib/booking/types";
 import { api, ApiFailure } from "@/lib/client/api";
-import { CANCEL_BY_OPTIONS, whenText } from "@/lib/client/bookingView";
+import { AGENT_CANCEL_BY_OPTIONS, CANCEL_BY_OPTIONS, whenText } from "@/lib/client/bookingView";
 import { fmtDate, fmtDow, fmtRange, fmtTime, isoDate, localDate } from "@/lib/client/format";
 import { useCommonVM } from "@/lib/client/hooks";
 import { useSlotPicker } from "@/lib/client/useSlotPicker";
@@ -255,7 +255,7 @@ const EVENT_VIEW: Record<string, { action: string; icon: string; bg: string; fg:
   handoff_failed: { action: "הקביעה נכשלה", icon: "alert-circle", bg: "var(--red-50)", fg: "var(--status-error)" },
 };
 
-const CANCEL_LABEL: Record<string, string> = { customer: "לבקשת הלקוח/ה", agent: "לבקשת הסוכן/ת", coordinator: "לבקשת המתאמת" };
+const CANCEL_LABEL: Record<string, string> = { customer: "לבקשת הלקוח/ה", agent: "לבקשת הסוכן/ת", coordinator: "לבקשת המתאמת (טכני בלבד)" };
 
 function eventDetail(event: BookingEvent): string {
   const before = (event.before ?? {}) as Record<string, string>;
@@ -285,12 +285,12 @@ function eventDetail(event: BookingEvent): string {
 
 const ROLE_ACTOR: Record<string, string> = { customer_link: "לקוח/ה בקישור", system: "המערכת" };
 
-export function BookingDetailScreen({ booking, events }: { booking: BookingRow; events: BookingEvent[] }) {
+export function BookingDetailScreen({ booking, events, isManager }: { booking: BookingRow; events: BookingEvent[]; isManager: boolean }) {
   const router = useRouter();
   const common = useCommonVM();
   const toast = useToast();
   const [cancelOpen, setCancelOpen] = useState(false);
-  const [cancelBy, setCancelBy] = useState("coordinator");
+  const [cancelBy, setCancelBy] = useState(isManager ? "coordinator" : "customer");
   const [cancelReason, setCancelReason] = useState("");
   const [emailOpen, setEmailOpen] = useState(false);
   const [emailWho, setEmailWho] = useState("primary");
@@ -377,7 +377,7 @@ export function BookingDetailScreen({ booking, events }: { booking: BookingRow; 
     cancelOpen,
     closeCancel: () => setCancelOpen(false),
     cancelDesc: `${whenText(booking)} ● ${booking.customer_name} ● ${booking.agent_name}`,
-    cancelByOptions: CANCEL_BY_OPTIONS,
+    cancelByOptions: isManager ? CANCEL_BY_OPTIONS : AGENT_CANCEL_BY_OPTIONS,
     cancelBy,
     onCancelBy: setCancelBy,
     cancelReason,
@@ -611,6 +611,15 @@ export function AlertsScreen({ alerts }: { alerts: AlertItem[] }) {
               action: "פתיחת הפגישה",
               actionIcon: "search",
             }
+          : alert.kind === "event_deleted"
+            ? {
+                sev: "urgent" as const,
+                icon: "alert-circle",
+                title: "הפגישה נמחקה מהיומן",
+                detail: `הפגישה של ${alert.customer} ב-${when(alert.start)} כבר לא מופיעה ביומן של ${alert.agentName}. כדי שתופיע שוב יש להזיז אותה, אפשר גם לאותו מועד.`,
+                action: "פתיחת הפגישה",
+                actionIcon: "search",
+              }
           : {
               sev: "warn" as const,
               icon: "alert-triangle",

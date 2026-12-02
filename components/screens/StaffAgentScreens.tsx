@@ -249,6 +249,8 @@ const TONES: Record<string, { fill: string; border: string; text: string }> = {
   quota: { fill: "var(--blue-100)", border: "color-mix(in srgb, var(--blue-500) 45%, var(--blue-100))", text: "var(--blue-600)" },
 };
 
+const BUFFER_LINES = "repeating-linear-gradient(135deg, var(--gray-300) 0, var(--gray-300) 1px, transparent 1px, transparent 7px)";
+
 const PART_STYLE: CSSProperties = {
   flex: "1 1 0",
   minHeight: 0,
@@ -277,7 +279,7 @@ function blockVM(block: CalendarBlock) {
       isSingle: false,
       isPair: false,
       title: block.title,
-      style: { position: "absolute", top, height: hours * ROW, insetInlineStart: 0, insetInlineEnd: 0, backgroundImage: "repeating-linear-gradient(135deg, var(--gray-300) 0, var(--gray-300) 1px, transparent 1px, transparent 7px)" } as CSSProperties,
+      style: { position: "absolute", top, height: hours * ROW, insetInlineStart: 0, insetInlineEnd: 0, backgroundImage: BUFFER_LINES } as CSSProperties,
     };
   }
   if (block.kind === "off" || block.kind === "notice") {
@@ -396,7 +398,7 @@ export function AgentCalendarScreen({ agent }: { agent: AgentRow }) {
       overflow: "clip",
       borderInlineStart: "1px solid var(--border-subtle)",
       borderInlineEnd: index === days.length - 1 ? "1px solid var(--border-subtle)" : "none",
-      backgroundColor: day.allDay?.kind === "holiday" ? "var(--amber-50)" : day.allDay?.kind === "blocked" ? "var(--red-50)" : day.allDay?.kind === "quota" ? "var(--blue-50)" : day.isToday ? "var(--teal-50)" : "#fff",
+      backgroundColor: day.allDay?.kind === "holiday" ? "var(--amber-50)" : day.allDay?.kind === "blocked" ? "var(--red-50)" : day.allDay?.kind === "busy" ? "var(--gray-100)" : day.allDay?.kind === "quota" ? "var(--blue-50)" : day.isToday ? "var(--teal-50)" : "#fff",
       backgroundImage: `repeating-linear-gradient(to bottom, var(--border-subtle) 0, var(--border-subtle) 1px, transparent 1px, transparent ${ROW}px)`,
     },
     allDayStyle: day.allDay
@@ -459,6 +461,7 @@ export function AgentCalendarScreen({ agent }: { agent: AgentRow }) {
       { label: "חג", bg: TONES.holiday.fill, border: TONES.holiday.border },
       { label: "מכסה יומית מלאה", bg: TONES.quota.fill, border: TONES.quota.border },
       { label: "מחוץ לשעות הפעילות", bg: "rgba(24,24,24,.035)", border: "var(--border-default)" },
+      { label: "מרווח לפני/אחרי פגישה", bg: BUFFER_LINES, border: "var(--border-default)" },
     ],
     calHeadStyle: gridStyle,
     calGridStyle: bodyStyle,

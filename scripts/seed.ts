@@ -27,6 +27,7 @@ const agentAccount = (index: number, status: Status): Account => ({
 
 const accounts: Account[] = [
   { email: `manager@${FIXTURE_DOMAIN}`, role: "manager", name: "קארין מנהלת", status: "active" },
+  { email: `e2e-manager@${FIXTURE_DOMAIN}`, role: "manager", name: "מנהלת בדיקות", status: "active" },
   { email: `coordinator@${FIXTURE_DOMAIN}`, role: "coordinator", name: "נועה מתאמת", status: "active" },
   { email: `coordinator2@${FIXTURE_DOMAIN}`, role: "coordinator", name: "הילה מתאמת", status: "invited" },
   { email: `coordinator3@${FIXTURE_DOMAIN}`, role: "coordinator", name: "רות לשעבר", status: "deactivated" },
@@ -36,6 +37,7 @@ const accounts: Account[] = [
   agentAccount(3, "active"),
   agentAccount(4, "invited"),
   agentAccount(5, "deactivated"),
+  ...[7, 8, 9, 10, 11, 12, 13].map((index) => agentAccount(index, "active")),
 ];
 
 async function ensureUser(account: Account): Promise<string> {

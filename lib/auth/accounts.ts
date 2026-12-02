@@ -30,9 +30,12 @@ export async function listUsers(actor: Actor): Promise<UserRow[]> {
     agentDirectory(),
   ]);
   if (error) throw error;
-  const byEmail = new Map((profiles ?? []).map((profile) => [profile.email, profile]));
-  const rows: UserRow[] = roster.map((agent) => {
-    const profile = byEmail.get(agent.email);
+  const byAgentEmail = new Map((profiles ?? []).filter((profile) => profile.role === "agent").map((profile) => [profile.agent_email, profile]));
+  const listed = new Set<string>();
+  const rows: UserRow[] = roster.flatMap((agent) => {
+    if (listed.has(agent.email)) return [];
+    listed.add(agent.email);
+    const profile = byAgentEmail.get(agent.email);
     return {
       id: profile?.id ?? agent.id,
       userId: profile?.id ?? null,

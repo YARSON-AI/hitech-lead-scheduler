@@ -77,8 +77,8 @@ async function agentFor(token: string): Promise<RosterAgent | null> {
   if (!data) return null;
   const agent = (await airtable().listAgents()).find((row) => row.email === data.agent_email);
   if (!agent) return null;
-  const { data: profile } = await db.from("profiles").select("status").eq("agent_email", agent.email).maybeSingle();
-  if (profile?.status === "deactivated") return null;
+  const { data: profile } = await db.from("profiles").select("status").eq("agent_email", agent.email).eq("role", "agent").maybeSingle();
+  if (profile?.status !== "active") return null;
   traceStep("agent link", { agent: agent.name });
   return agent;
 }
