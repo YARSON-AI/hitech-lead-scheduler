@@ -54,6 +54,7 @@ test("wrong password shows an error and five failures lock the sign-in", async (
 });
 
 test("invite, set password, sign in, reset, deactivate", async ({ page, browser }) => {
+  await removeUser(NEW_AGENT);
   await loginManager(page);
   await page.goto("/admin/users");
   const row = page.locator("tr", { hasText: NEW_AGENT });
@@ -196,6 +197,14 @@ test("sign-in returns to the page that was asked for", async ({ page }) => {
   await page.waitForURL(/\/admin\/links$/);
   await page.locator("header a").first().click();
   await page.waitForURL(/\/admin$/);
+});
+
+test("correct two-step codes never lock a manager out", async ({ page }) => {
+  test.setTimeout(180000);
+  for (let attempt = 0; attempt < 11; attempt++) {
+    await page.context().clearCookies();
+    await loginManager(page);
+  }
 });
 
 test("a manager edits a staff member's name", async ({ page }) => {
