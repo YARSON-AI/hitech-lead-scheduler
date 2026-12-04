@@ -238,7 +238,8 @@ test("manager settings change slots, are recorded, and are blocked for others", 
   for (const times of Object.values(slots) as string[][]) expect(times.every((time) => time.endsWith(":00"))).toBe(true);
   expect((await postJson(page, "/api/app/settings/profile", profile)).status()).toBe(200);
 
-  const date = Object.keys(slots).sort()[0];
+  const { data: holidays } = await admin().from("holidays").select("date").in("date", Object.keys(slots));
+  const date = Object.keys(slots).sort().find((day) => !holidays!.some((row) => row.date === day))!;
   expect((await postJson(page, "/api/app/settings/holidays", { action: "add", name: "יום בדיקה", from: date, to: date, allDay: true })).status()).toBe(200);
   const blocked = (await (await postJson(page, "/api/app/slots", { mode: "manual", agentId: "recAgent012", leadNumber: "10006" })).json()).slots;
   expect(blocked[date]).toBeUndefined();
