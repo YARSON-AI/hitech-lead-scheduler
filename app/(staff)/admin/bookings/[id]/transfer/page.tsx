@@ -8,7 +8,7 @@ import type { BookingRow } from "@/lib/booking/types";
 import { serverClient } from "@/lib/supabase/server";
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
-  await requirePage(STAFF);
+  const actor = await requirePage(STAFF);
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const supabase = await serverClient();
@@ -16,5 +16,5 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   if (!data) notFound();
   const row = data as BookingRow;
   const [settings, agentOptions] = await Promise.all([loadSettings(row.profile), transferOptions(row)]);
-  return <StaffPickerScreen mode="transfer" booking={row} agentOptions={agentOptions} durationMin={settings.durationMin} windowDays={settings.windowDays} />;
+  return <StaffPickerScreen mode="transfer" booking={row} agentOptions={agentOptions} durationMin={settings.durationMin} windowDays={settings.windowDays} canForce={actor.role === "manager"} />;
 }

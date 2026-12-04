@@ -68,7 +68,12 @@ test("a transfer moves a spouse pair together", async ({ page }) => {
   const { slots } = await (await postJson(page, "/api/app/slots", spouseBody)).json();
   const date = Object.keys(slots).sort()[0];
   const second = (await (await postJson(page, "/api/app/bookings", { ...spouseBody, date, time: slots[date][0], forced: false })).json()).id;
-  const response = await postJson(page, `/api/app/bookings/${first}/transfer`, { agentId: "recAgent008", date: "2031-06-01", time: "09:00", forced: true });
+  const forced = { agentId: "recAgent008", date: "2031-06-01", time: "09:00", forced: true };
+  expect((await postJson(page, `/api/app/bookings/${first}/transfer`, forced)).status()).toBe(403);
+  expect((await postJson(page, `/api/app/bookings/${first}/reschedule`, { date: "2031-06-01", time: "09:00", forced: true })).status()).toBe(403);
+  await page.context().clearCookies();
+  await loginManager(page);
+  const response = await postJson(page, `/api/app/bookings/${first}/transfer`, forced);
   expect(response.status()).toBe(200);
   expect((await row(first)).agent_email).toBe(`tamar@${D}`);
   expect((await row(second)).agent_email).toBe(`tamar@${D}`);

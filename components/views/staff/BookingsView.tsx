@@ -149,13 +149,6 @@ export function BookingsView({ v }: { v: VM }) {
                     <span style={{ font: "var(--type-body-sm)", color: "var(--text-primary)", textWrap: "pretty" }}>
                       {b.where}
                     </span>
-                    {b.remote && (
-                      <>
-                        <span style={{ marginInlineStart: "auto", display: "flex" }}>
-                          {b.teams}
-                        </span>
-                      </>
-                    )}
                   </div>
                 </div>
               </Fragment>

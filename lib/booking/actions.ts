@@ -76,7 +76,7 @@ async function updateRow(id: string, change: Record<string, unknown>): Promise<B
 }
 
 export async function reschedule(actor: Actor, id: string, startIso: string, forced: boolean): Promise<BookingRow> {
-  if (forced && actor.role === "agent") throw forbidden();
+  if (forced && actor.role !== "manager") throw forbidden();
   return move(await bookingFor(actor, id), startIso, forced, user(actor));
 }
 
@@ -247,6 +247,7 @@ async function moveOne(actor: Actor, row: BookingRow, agent: RosterAgent, start:
 }
 
 export async function transfer(actor: Actor, id: string, agentId: string, startIso: string, forced: boolean): Promise<BookingRow> {
+  if (forced && actor.role !== "manager") throw forbidden();
   const row = await bookingFor(actor, id);
   refuseAgentLink(row);
   if (row.status !== "confirmed") throw new ApiError(409, "not_active", "הפגישה בוטלה");

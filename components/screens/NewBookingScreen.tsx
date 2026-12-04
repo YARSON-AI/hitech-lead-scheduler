@@ -39,7 +39,7 @@ export function factRow(last: boolean) {
   return { display: "grid", gridTemplateColumns: "auto minmax(0, 1fr)", gap: 16, alignItems: "center", padding: "11px 0", borderBottom: last ? "none" : "1px solid var(--border-subtle)" };
 }
 
-export function NewBookingScreen({ specializations }: { specializations: Option[] }) {
+export function NewBookingScreen({ specializations, canForce }: { specializations: Option[]; canForce: boolean }) {
   const router = useRouter();
   const common = useCommonVM();
   const [step, setStep] = useState(1);
@@ -335,7 +335,8 @@ export function NewBookingScreen({ specializations }: { specializations: Option[
     pkForced: forceScreen && !failed,
     pkLoading: !forceScreen && !failed && picker.state === "loading",
     pkEmpty: !forceScreen && !failed && picker.state === "empty",
-    pkEmptyText: `לא נמצאו מועדים פנויים ב-${windowDays} הימים הקרובים. אפשר לבחור סוכן/ת אחר/ת, או לקבוע מועד כפוי בתיאום טלפוני.`,
+    pkEmptyText: `לא נמצאו מועדים פנויים ב-${windowDays} הימים הקרובים. אפשר לבחור סוכן/ת אחר/ת${canForce ? ", או לקבוע מועד כפוי בתיאום טלפוני" : ""}.`,
+    canForce,
     pkError: failed || (!forceScreen && picker.state === "error"),
     pkRetry: () => {
       setFailed(false);

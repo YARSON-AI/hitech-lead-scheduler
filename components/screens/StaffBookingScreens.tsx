@@ -120,7 +120,7 @@ export function BookingsScreen({ initial, agentOptions, staffOptions }: Bookings
     lead: row.lead_number,
     agent: row.agent_name,
     remote: !row.in_person_address,
-    where: row.in_person_address ?? "מרחוק",
+    where: row.in_person_address ?? "",
     status: statusOf(row),
     bookedAt: fmtDate(row.created_at),
     bookedBy: row.booked_by_name ?? (row.source === "staff" ? "—" : "לקוח/ה בקישור"),
@@ -141,29 +141,22 @@ export function BookingsScreen({ initial, agentOptions, staffOptions }: Bookings
 
   type Row = (typeof bookingRows)[number];
   const bookingColumns = [
-    { key: "start", title: "מועד", sortable: true, nowrap: true, width: 200, render: (row: Row) => <span dir="ltr" style={{ fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{`${row.date} ${row.time}`}</span> },
     { key: "customer", title: "לקוח/ה", sortable: true, nowrap: true, width: 100 },
+    { key: "start", title: "מועד", sortable: true, nowrap: true, width: 200, render: (row: Row) => <span dir="ltr" style={{ fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{`${row.date} ${row.time}`}</span> },
     { key: "lead", title: "ליד", width: 66, render: (row: Row) => <LeadLink lead={row.lead} /> },
     { key: "agent", title: "סוכן/ת", sortable: true, nowrap: true, width: 100 },
     {
       key: "where",
       title: "מקום",
-      width: 215,
+      width: 150,
       render: (row: Row) => (
         <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
-          <span style={placeIcon(row.remote)}>
+          <span style={placeIcon(row.remote)} title={row.remote ? "פגישת Teams" : "פרונטלית"}>
             <Glyph paths={row.remote ? GLYPH.VIDEO : PIN} size={15} />
           </span>
-          <span style={{ font: "var(--type-body-sm)" }}>{row.where}</span>
+          {!row.remote && <span style={{ font: "var(--type-body-sm)" }}>{row.where}</span>}
         </div>
       ),
-    },
-    {
-      key: "teams",
-      title: "Teams",
-      nowrap: true,
-      width: 90,
-      render: (row: Row) => (row.remote ? <TeamsLink url={row.raw.teams_join_url} state={teamsState(row.raw)} variant="compact" /> : <span style={{ display: "block", color: "var(--text-placeholder)" }}>—</span>),
     },
     { key: "bookedAt", title: "תאריך תיאום", sortable: true, nowrap: true, width: 100, render: (row: Row) => <span dir="ltr" style={{ fontVariantNumeric: "tabular-nums" }}>{row.bookedAt}</span> },
     {
@@ -234,7 +227,6 @@ export function BookingsScreen({ initial, agentOptions, staffOptions }: Bookings
             statusIcon: STATUS[row.status][1],
             statusLabel: STATUS[row.status][2],
             onsite: !row.remote,
-            teams: row.remote ? <TeamsLink url={row.raw.teams_join_url} state={teamsState(row.raw)} variant="compact" /> : null,
             leadEl: <LeadLink lead={row.lead} />,
           })),
         }}
@@ -444,12 +436,14 @@ export function StaffPickerScreen({
   agentOptions,
   durationMin,
   windowDays,
+  canForce,
 }: {
   mode: "reschedule" | "transfer";
   booking: BookingRow;
   agentOptions: { value: string; label: string }[];
   durationMin: number;
   windowDays: number;
+  canForce: boolean;
 }) {
   const router = useRouter();
   const common = useCommonVM();
@@ -540,9 +534,10 @@ export function StaffPickerScreen({
     confirmBusy: busy,
     pkLoading: !forced && !failed && !waiting && picker.state === "loading",
     pkEmpty: !forced && !failed && !waiting && picker.state === "empty",
-    pkEmptyText: `לא נמצאו מועדים פנויים ב-${windowDays} הימים הקרובים. אפשר לבחור סוכן/ת אחר/ת, או לקבוע מועד כפוי בתיאום טלפוני.`,
+    pkEmptyText: `לא נמצאו מועדים פנויים ב-${windowDays} הימים הקרובים. אפשר לבחור סוכן/ת אחר/ת${canForce ? ", או לקבוע מועד כפוי בתיאום טלפוני" : ""}.`,
     showForcedNew: () => setForced(true),
-    gridForce: true,
+    canForce,
+    gridForce: canForce,
     pkError: failed || (!forced && !waiting && picker.state === "error"),
     pkRetry: () => {
       setFailed(false);

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { admin, COORDINATOR, D, login, outbox, postJson } from "./helpers";
+import { admin, COORDINATOR, D, login, loginManager, outbox, postJson } from "./helpers";
 
 const AGENT_ID = "recAgent012";
 
@@ -64,12 +64,16 @@ test("two concurrent bookings on one slot cannot both succeed", async ({ page })
   expect(results.map((result) => result.status()).sort()).toEqual([200, 409]);
 });
 
-test("force booking records the flag and keeps the uniqueness rule", async ({ page }) => {
+test("force booking is for managers only, records the flag and keeps the uniqueness rule", async ({ page }) => {
   const year = new Date().getFullYear();
   const { data: existing } = await admin().from("bookings").select("start_at").eq("forced", true).eq("lead_number", "10018").eq("status", "confirmed");
   const offset = (existing?.length ?? 0) + Math.floor(Math.random() * 28);
   const date = `${year + 1}-03-${String(1 + (offset % 28)).padStart(2, "0")}`;
   const body = { mode: "manual", agentId: AGENT_ID, leadNumber: "10018", date, time: "23:15", forced: true };
+  expect((await postJson(page, "/api/app/bookings", body)).status()).toBe(403);
+  await page.context().clearCookies();
+  await loginManager(page);
+  expect((await postJson(page, "/api/app/bookings", { ...body, mode: "auto", agentId: undefined })).status()).toBe(400);
   const first = await postJson(page, "/api/app/bookings", body);
   expect(first.status()).toBe(200);
   const { id } = await first.json();
@@ -185,7 +189,7 @@ test("a failed handoff leaves no meeting behind", async ({ page }) => {
 test("a modified request cannot bend the rules", async ({ page }) => {
   const date = "2031-01-05";
   const base = { leadNumber: "10020", date, time: "10:00" };
-  expect((await postJson(page, "/api/app/bookings", { ...base, mode: "auto", forced: true })).status()).toBe(400);
+  expect((await postJson(page, "/api/app/bookings", { ...base, mode: "auto", forced: true })).status()).toBe(403);
   expect((await postJson(page, "/api/app/bookings", { ...base, mode: "auto", forced: false, agentEmail: `daniel@${D}` })).status()).toBe(400);
   expect((await postJson(page, "/api/app/bookings", { ...base, mode: "manual", agentId: "recAgent004", specialization: "משכנתא", forced: false })).status()).toBe(400);
   expect((await postJson(page, "/api/app/bookings", { ...base, mode: "manual", agentId: "recAgent012", forced: false })).status()).toBe(409);
@@ -193,6 +197,8 @@ test("a modified request cannot bend the rules", async ({ page }) => {
 
 test("an agent who has not set a password gets no meetings", async ({ page }) => {
   const invited = "recAgent005";
+  await page.context().clearCookies();
+  await loginManager(page);
   const { agents } = await (await page.request.get("/api/app/agents/options")).json();
   expect(agents.some((agent: { value: string }) => agent.value === invited)).toBe(false);
   expect((await postJson(page, "/api/app/slots", { mode: "manual", agentId: invited, leadNumber: "10020" })).status()).toBe(400);

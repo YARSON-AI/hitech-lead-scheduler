@@ -105,12 +105,14 @@ export function NewBookingView({ v }: { v: VM }) {
                       <div style={{ display: "flex", flexDirection: "column", gap: "20px" }} className="hti-slide-down">
                         <SearchableSelect label="התמחות" options={v.specOptions} value={v.newSpec} onChange={v.onNewSpec} placeholder="סנן לפי התמחות" />
                         <SearchableSelect label="סוכן*" options={v.agentPickOptions} value={v.newAgent} onChange={v.onNewAgent} placeholder="בחר סוכן" emptyPlaceholder="לא נמצאו סוכנים זמינים" />
-                        <div style={{ borderTop: "1px solid var(--border-subtle)", paddingTop: "16px", display: "flex", flexDirection: "column", gap: "12px" }}>
-                          <ToggleButton label="קביעה כפויה — מועד שהסוכן/ת אינו פנוי בו" icon="alert-triangle" checked={v.newForced} onToggle={v.toggleForced} />
-                          <p style={{ font: "var(--type-body-sm)", color: "var(--text-tertiary)" }}>
-                            דורש בחירת סוכן/ת. עוקף שעות פעילות, מרווחים, התראה מוקדמת ומכסות. הפעולה מתועדת.
-                          </p>
-                        </div>
+                        {v.canForce && (
+                          <div style={{ borderTop: "1px solid var(--border-subtle)", paddingTop: "16px", display: "flex", flexDirection: "column", gap: "12px" }}>
+                            <ToggleButton label="קביעה כפויה — מועד שהסוכן/ת אינו פנוי בו" icon="alert-triangle" checked={v.newForced} onToggle={v.toggleForced} />
+                            <p style={{ font: "var(--type-body-sm)", color: "var(--text-tertiary)" }}>
+                              דורש בחירת סוכן/ת. עוקף שעות פעילות, מרווחים, התראה מוקדמת ומכסות. הפעולה מתועדת.
+                            </p>
+                          </div>
+                        )}
                       </div>
                     </>
                   )}
@@ -252,9 +254,11 @@ export function NewBookingView({ v }: { v: VM }) {
                         <Button variant="outline" size="lg" iconStart="arrow-right" onClick={v.newBack}>
                           בחירת סוכן/ת אחר/ת
                         </Button>
-                        <Button variant="secondary" size="lg" iconStart="alert-triangle" onClick={v.showForcedNew}>
-                          קביעה כפויה
-                        </Button>
+                        {v.canForce && (
+                          <Button variant="secondary" size="lg" iconStart="alert-triangle" onClick={v.showForcedNew}>
+                            קביעה כפויה
+                          </Button>
+                        )}
                       </div>
                     </div>
                   </>

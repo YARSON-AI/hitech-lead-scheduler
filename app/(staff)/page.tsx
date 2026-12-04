@@ -9,7 +9,7 @@ import { specializationList } from "@/lib/integrations/airtable";
 export default async function Home() {
   await connection();
   if (bookingSystem() === "calcom") return <LegacyHome />;
-  await requirePage(STAFF);
+  const actor = await requirePage(STAFF);
   const specializations = await specializationList();
-  return <NewBookingScreen specializations={specializations.map((row) => ({ value: row.name, label: row.name }))} />;
+  return <NewBookingScreen specializations={specializations.map((row) => ({ value: row.name, label: row.name }))} canForce={actor.role === "manager"} />;
 }
