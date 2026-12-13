@@ -291,6 +291,20 @@ test("a failed email-move alert opens the agent's page", async ({ page }) => {
   }
 });
 
+test("sending the calendar link leaves a connected agent connected", async ({ page }) => {
+  const email = `tamar@${D}`;
+  await admin().from("calendar_connections").upsert({ agent_email: email, connected: true, disconnected_at: null });
+  try {
+    await loginManager(page);
+    expect((await postJson(page, "/api/app/agents/recAgent008/calendar-link", {})).status()).toBe(200);
+    const { data: connection } = await admin().from("calendar_connections").select("connected, link_sent_at").eq("agent_email", email).single();
+    expect(connection!.connected).toBe(true);
+    expect(connection!.link_sent_at).not.toBeNull();
+  } finally {
+    await admin().from("calendar_connections").delete().eq("agent_email", email);
+  }
+});
+
 test("changing an agent's email disconnects the calendar and moves the meetings once it connects", async ({ page, request }) => {
   await loginManager(page);
   const agentId = "recAgent003";

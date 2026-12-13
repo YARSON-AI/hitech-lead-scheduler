@@ -17,7 +17,7 @@ export async function sendCalendarLink(actor: Actor, agentId: string): Promise<v
   await n8n().sendCalendarLink({ agentEmail: agent.email, agentName: agent.name });
   await adminClient()
     .from("calendar_connections")
-    .upsert({ agent_email: agent.email, connected: false, link_sent_at: new Date().toISOString(), link_sent_by: actor.id, updated_at: new Date().toISOString() });
+    .upsert({ agent_email: agent.email, link_sent_at: new Date().toISOString(), link_sent_by: actor.id, updated_at: new Date().toISOString() });
   await recordEvent({ kind: "user", actor }, null, "calendar_link_sent", { after: { agent: agent.name } });
 }
 
