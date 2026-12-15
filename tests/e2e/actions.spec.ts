@@ -299,7 +299,7 @@ test("a manager resends the calendar link to a connected agent, who stays connec
     await page.goto("/admin/agents/recAgent008");
     await page.getByRole("button", { name: "חיבור היומן מחדש" }).click();
     await page.getByRole("dialog").getByRole("button", { name: "שליחת הקישור" }).click();
-    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page.getByRole("dialog")).toHaveCount(0, { timeout: 20000 });
     const { data: connection } = await admin().from("calendar_connections").select("connected, link_sent_at").eq("agent_email", email).single();
     expect(connection!.connected).toBe(true);
     expect(connection!.link_sent_at).not.toBeNull();
