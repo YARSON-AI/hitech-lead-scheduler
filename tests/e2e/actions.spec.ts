@@ -291,12 +291,15 @@ test("a failed email-move alert opens the agent's page", async ({ page }) => {
   }
 });
 
-test("sending the calendar link leaves a connected agent connected", async ({ page }) => {
+test("a manager resends the calendar link to a connected agent, who stays connected", async ({ page }) => {
   const email = `tamar@${D}`;
-  await admin().from("calendar_connections").upsert({ agent_email: email, connected: true, disconnected_at: null });
+  await admin().from("calendar_connections").upsert({ agent_email: email, connected: true, disconnected_at: null, link_sent_at: null });
   try {
     await loginManager(page);
-    expect((await postJson(page, "/api/app/agents/recAgent008/calendar-link", {})).status()).toBe(200);
+    await page.goto("/admin/agents/recAgent008");
+    await page.getByRole("button", { name: "חיבור היומן מחדש" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "שליחת הקישור" }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
     const { data: connection } = await admin().from("calendar_connections").select("connected, link_sent_at").eq("agent_email", email).single();
     expect(connection!.connected).toBe(true);
     expect(connection!.link_sent_at).not.toBeNull();

@@ -10,7 +10,6 @@ const STAFF_POST: [string, object][] = [
   [`/api/app/bookings/${SAMPLE}/transfer-slots`, { agentId: "recAgent001" }],
   [`/api/app/bookings/${SAMPLE}/transfer`, { agentId: "recAgent001", date: "2031-01-05", time: "10:00", forced: false }],
   [`/api/app/alerts/${SAMPLE}/resolve`, {}],
-  ["/api/app/agents/recAgent001/calendar-link", {}],
 ];
 const MANAGER_POST: [string, object][] = [
   ["/api/app/users/invite", { rosterId: "recAgent001" }],
@@ -21,6 +20,7 @@ const MANAGER_POST: [string, object][] = [
   ["/api/app/agent-links/renew", { agentEmail: `x@${D}` }],
   ["/api/app/settings/holidays", { action: "delete", id: "x" }],
   ["/api/app/agents/recAgent001/email", { email: `x@${D}` }],
+  ["/api/app/agents/recAgent001/calendar-link", {}],
 ];
 const ANY_POST: [string, object][] = [
   [`/api/app/bookings/${SAMPLE}/slots`, {}],

@@ -8,6 +8,7 @@ import { AgentSettingsView } from "@/components/views/staff/AgentSettingsView";
 import { AgentsView } from "@/components/views/staff/AgentsView";
 import { EmailOpen6 } from "@/components/views/staff/dialogs/EmailOpen6";
 import { ExcOpen7 } from "@/components/views/staff/dialogs/ExcOpen7";
+import { RelinkOpen } from "@/components/views/staff/dialogs/RelinkOpen";
 import { useToast } from "@/components/shell/ToastProvider";
 import type { CalendarBlock, CalendarDay } from "@/lib/booking/calendar-view";
 import { api, ApiFailure } from "@/lib/client/api";
@@ -170,7 +171,15 @@ export function AgentSettingsScreen({
   const [emailOpen, setEmailOpen] = useState(false);
   const [newEmail, setNewEmail] = useState("");
   const [busy, setBusy] = useState(false);
+  const [relinkOpen, setRelinkOpen] = useState(false);
   const sendCalLink = useCalendarLink(agent.id, agent.email);
+
+  async function relink() {
+    setBusy(true);
+    await sendCalLink();
+    setBusy(false);
+    setRelinkOpen(false);
+  }
 
   async function changeEmail() {
     setBusy(true);
@@ -198,6 +207,20 @@ export function AgentSettingsScreen({
     agName: agent.name,
     agEmailCur: agent.email,
     openEmail: () => setEmailOpen(true),
+    canRelink: !agent.disconnected && !agent.email.toLowerCase().endsWith("@ht-ins.co.il"),
+    openRelink: () => setRelinkOpen(true),
+    relinkOpen,
+    closeRelink: () => setRelinkOpen(false),
+    relinkFooter: (
+      <div style={{ display: "flex", gap: 12 }}>
+        <Button size="md" iconStart="mail" loading={busy} onClick={relink}>
+          שליחת הקישור
+        </Button>
+        <Button variant="ghost" size="md" onClick={() => setRelinkOpen(false)}>
+          ביטול
+        </Button>
+      </div>
+    ),
     commercial: [
       { label: "רמזור", value: LIGHT_LABEL[agent.light], dot: true, dotColor: LIGHT_COLOR[agent.light] },
       { label: "מכסה יומית", value: agent.daily },
@@ -233,6 +256,7 @@ export function AgentSettingsScreen({
       <AgentSettingsView v={v} />
       <ExcOpen7 v={v} />
       <EmailOpen6 v={v} />
+      <RelinkOpen v={v} />
     </>
   );
 }

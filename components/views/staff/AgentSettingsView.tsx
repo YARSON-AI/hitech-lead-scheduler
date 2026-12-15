@@ -59,6 +59,11 @@ export function AgentSettingsView({ v }: { v: VM }) {
             <Button variant="outline" size="md" iconStart="calendar" onClick={v.goCalendar}>
               יומן הסוכן/ת
             </Button>
+            {v.canRelink && (
+              <Button variant="outline" size="md" iconStart="mail" onClick={v.openRelink}>
+                חיבור היומן מחדש
+              </Button>
+            )}
           </div>
         </div>
         {v.linkCard}
