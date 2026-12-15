@@ -1,6 +1,6 @@
 import { expect, test, type Browser } from "@playwright/test";
 import { hashLinkToken, newToken, sealToken } from "../../lib/booking/link-token";
-import { admin, AGENT, COORDINATOR, envValue, login, loginManager, outbox, postJson } from "./helpers";
+import { admin, AGENT, COORDINATOR, D, envValue, login, loginManager, outbox, postJson, removeUser } from "./helpers";
 
 test.describe.configure({ mode: "serial" });
 
@@ -83,4 +83,20 @@ test("a renewed link replaces the old one, which then looks like an unknown link
   await page.context().clearCookies();
   await login(page, AGENT);
   expect((await postJson(page, "/api/app/agent-links/renew", { agentEmail: AGENT })).status()).toBe(403);
+});
+
+test("a manager who is also in the agent roster has a working link", async ({ page }) => {
+  const email = `omer@${D}`;
+  await removeUser(email);
+  const url = await issue(email);
+  const slots = async () => (await postJson(page, "/api/app/public/links/slots", { token: url.split("/").pop() })).status();
+  expect(await slots()).toBe(410);
+  const { data: created, error } = await admin().auth.admin.createUser({ email, email_confirm: true, app_metadata: { role: "manager" } });
+  expect(error).toBeNull();
+  try {
+    expect((await admin().from("profiles").insert({ id: created.user!.id, email, role: "manager", full_name: "מנהלת וסוכנת", status: "active" })).error).toBeNull();
+    expect(await slots()).toBe(200);
+  } finally {
+    await removeUser(email);
+  }
 });
